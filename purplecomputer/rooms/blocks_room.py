@@ -89,6 +89,7 @@ WAYS = {"right": ("x", 1), "left": ("x", -1), "up": ("z", 1), "down": ("z", -1),
 TURN_PIC = "hints/turn.png"
 LOOK_PIC = "hints/look.png"
 HINT = "Type to build!"
+CEILING_HINT = "{hold Enter} back down"
 SHIFT_HINT = f"{PICK_HINT}   {UP} {DOWN} {{hints/up_down.png}}"
 
 
@@ -142,6 +143,7 @@ class BlocksRoom(Room):
         self._stamps = color_recipe.ChordStamps(self._stamp_spot, self._unstamp, self._build)
         self._badge = color_recipe.HoldBadge()
         self.enter_hold = HeldKey(app, self._to_ground)   # tap Enter: the floor up a level; hold it: back on the ground
+        self._at_ceiling = False      # the floor just knocked the ceiling: the hint says how back down, until another key
         self._mixed = None                # (keycaps, color) of the last block that mixed
         self._last = None             # (pos, key) of the block just dropped
         self._next = None             # where a run up or down the column (or a code run) goes on from
@@ -388,6 +390,7 @@ class BlocksRoom(Room):
         """One level up or down, onto a block if one is there, as far as the floor or the top."""
         y = self._cursor_y() + rise
         if not 0 <= y < HEIGHT:
+            self._at_ceiling = rise > 0
             self._knock(0, 0, rise)
             return False
         self._lift = (self._cursor_y(), y, time.monotonic())
@@ -654,6 +657,7 @@ class BlocksRoom(Room):
             return self._enter(action)
         if getattr(action, "is_down", True):
             self.enter_hold.other_key()        # another key while Enter is down: no hold
+            self._at_ceiling = False
         self._lay_pending()
         if self.code_panel is not None and not (self._held_tab() is not None and isinstance(action, NavigationAction)):
             result = await self.code_panel.handle(action)
@@ -744,7 +748,7 @@ class BlocksRoom(Room):
         On the ground already, the bubble knocks down against it."""
         if self._hover == 0 and not self._next:
             return self._knock(0, 0, -1)
-        self._hover, self._next = 0, None
+        self._hover, self._next, self._at_ceiling = 0, None, False
 
     def hold_progress(self):
         held = self.enter_hold.progress()
@@ -920,7 +924,7 @@ class BlocksRoom(Room):
         self.bar_foot = None
         if foot_h and self.app._panel is None:
             foot = self.bar_foot = pygame.Rect(inner.x, inner.bottom - chrome_h, inner.w, chrome_h)
-            hint = SHIFT_HINT if shift else HINT if self._held_tab() is None else self._tab_hint()
+            hint = SHIFT_HINT if shift else self._tab_hint() if self._held_tab() is not None else CEILING_HINT if self._at_ceiling else HINT
             draw_key_hint(g, hint, g.vh(1.9), foot.x, foot.centery)
             color_recipe.draw_foot_right(g, foot, self.app._code_panel_enabled, color_recipe.hint_row(self._key, self._mixed))
         lap("chrome")

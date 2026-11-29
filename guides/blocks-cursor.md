@@ -48,7 +48,7 @@ Tried and dropped: **a round platter under the floor, turning a quarter at a tim
 ## The keys
 
 - **On the ground a block drops onto the column's highest block**, as something let go from the bubble would, never into a gap under a floating block; only a lifted floor puts it into a gap, where the glass floor shows it. Filling the lowest gap first made it look as if the block fell through the floating one.
-- **A tap of Enter lifts the floor a level; holding Enter puts it back on the ground** (`_enter`, `_to_ground`), with the hold ring the other rooms use. Shift with Up and Down still raises and lowers it. A tap on its own for back-to-the-ground read as one more thing to remember; one key to lift, the same key held to undo it, follows the rest of Purple (tap for the everyday, hold for the bigger move). On the ground already, a hold knocks the bubble down against it.
+- **A tap of Enter lifts the floor a level; holding Enter puts it back on the ground** (`_enter`, `_to_ground`), with the hold ring the other rooms use. Shift with Up and Down still raises and lowers it. A tap on its own for back-to-the-ground read as one more thing to remember; one key to lift, the same key held to undo it, follows the rest of Purple (tap for the everyday, hold for the bigger move). On the ground already, a hold knocks the bubble down against it. Knocking the ceiling turns the foot hint into "hold Enter back down" until another key, since mashing Enter is how kids end up there.
 
 The aim is keys nobody has to think about. Height comes from typing, so the arrows are free for the floor.
 

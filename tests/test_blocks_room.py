@@ -138,6 +138,23 @@ def test_a_tap_of_enter_lifts_the_floor_and_holding_it_puts_it_back_on_the_groun
     run(go())
 
 
+def test_enter_at_the_ceiling_says_to_hold_enter_until_another_key():
+    async def go():
+        app, room = _blocks()
+        for _ in range(HEIGHT - 1):
+            await press(app, "enter")
+        assert not room._at_ceiling
+        await press(app, "enter")                                         # one past the top: a knock
+        assert room._at_ceiling and room._bump[2] == 1
+        await press(app, "left")
+        assert not room._at_ceiling
+        await press(app, "enter")
+        await room.handle(ControlAction(action="enter", is_down=True))
+        room.enter_hold.hold._fire_hold()
+        assert room._hover == 0 and not room._at_ceiling
+    run(go())
+
+
 def test_shift_up_and_down_stop_at_the_top_and_the_floor():
     async def go():
         app, room = _blocks()

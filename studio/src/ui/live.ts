@@ -2,7 +2,7 @@
 // the whole visit, so it's usually ready before anyone looks. Until it is, and while it restarts
 // with an edit, a quiet message covers it, since it can't take keys then.
 import { buildEntries } from "@sdk/pack";
-import type { Place, Room, RoomSetup } from "../live/boot";
+import type { DemoMode, Place, Room, RoomSetup } from "../live/boot";
 import type { FromFrame, ToFrame, View } from "../live/frame";
 import { onHush, stopPreviews } from "../audio";
 import { roomIcon } from "../examples";
@@ -215,9 +215,9 @@ class LiveScreen {
     if (this.ready) this.post({ type: "code", on });
   }
 
-  // The room in its demo's mode, before the demo's keys; letters: Music's Letters, saying sounds.
-  demo(letters = false): void {
-    if (this.ready) this.post({ type: "demo", letters });
+  // The room in its demo's mode, before the demo's keys.
+  demo(mode?: DemoMode): void {
+    if (this.ready) this.post({ type: "demo", mode });
   }
 
   focus(): void {

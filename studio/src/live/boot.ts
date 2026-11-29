@@ -47,6 +47,8 @@ export interface Place { room: Room; menu: boolean; code: boolean; at: [number, 
 // picture: painted on the Art canvas as Art's Open paints a pack picture.
 // family: a family room opened over the room, as the Esc menu opens one, with its pack's pictures and
 // sounds; rooms: the family's others not in the pack, listed in the Esc menu beside it.
+// What a demo wants the room ready for: Music's Letters, or Blocks' view touring the build by itself.
+export type DemoMode = "letters" | "tour";
 export interface RoomSetup { room: Room; letters?: boolean; instrument?: string; picture?: ArtPicture; family?: { name: string; source: string; icon: string; pack: string; rooms?: [name: string, source: string, icon: string][] } }
 
 // A pack's files since the last one Purple got (all of them when fresh), as install() in live.py takes them.
@@ -62,7 +64,7 @@ export interface LivePurple {
   // Opens the room's code line (or closes it), without the Esc menu.
   code(on: boolean): Promise<void>;
   // Puts the room in the mode its Try demo plays in: Art painting, Music on its instrument, Blocks from the front with the cursor in the middle, on the ground.
-  demo(letters?: boolean): Promise<void>;
+  demo(mode?: DemoMode): Promise<void>;
   // Stops Purple's speech and sounds.
   hush(): Promise<void>;
   // The words as Purple would say them: its speech filter drops words it never says ("" when nothing's left).
@@ -126,7 +128,7 @@ sys.path.insert(0, "${ROOT}")
     setup: async (room) => void (await call(`setup(**${arg(room)})`)),
     key: async (char) => void (await call(`await key(${arg(char)})`)),
     code: async (on) => void (await call(`code(${on ? "True" : "False"})`)),
-    demo: async (letters = false) => void (await call(`demo(${letters ? "True" : "False"})`)),
+    demo: async (mode) => void (await call(`demo(${mode ? arg(mode) : "None"})`)),
     hush: async () => void (await call("hush()")),
     filter: async (text) => String(await call(`__import__("purplecomputer.speech_filter", fromlist=["_"]).filter_speech(${arg(text)})`)),
     check: async (source, names) => JSON.parse(String(await call(`__import__("json").dumps(check(${arg(source)}, ${arg(names)}))`))),

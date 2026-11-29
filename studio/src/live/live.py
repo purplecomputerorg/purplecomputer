@@ -143,9 +143,10 @@ def code(on):
     _app.invalidate()
 
 
-def demo(letters=False):
-    """The room in the mode its Try demo's keys are for, whatever the visitor left it in; letters: Music's Letters, saying sounds."""
-    room = _app.room
+def demo(mode=None):
+    """The room in the mode its Try demo's keys are for, whatever the visitor left it in. mode "letters": Music's
+    Letters, saying sounds; "tour": Blocks' view goes once around the build by itself, with no keys."""
+    room, letters = _app.room, mode == "letters"
     if _app.active_room == "art":
         room._set_paint_mode(True)
     elif _app.active_room == "music":
@@ -154,7 +155,7 @@ def demo(letters=False):
             room._toggle_letters()
             room._stop_letter()  # the switch's sample "A" would sound like the demo's first letter
     elif _app.active_room == "blocks":
-        room.home()
+        room.tour() if mode == "tour" else room.home()
     _app.invalidate()
 
 

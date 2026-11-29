@@ -5,7 +5,7 @@
 // Nothing the family made in Studio is here.
 import "./fonts";
 import "./styles.css";
-import type { Place, Room } from "./live/boot";
+import type { DemoMode, Place, Room } from "./live/boot";
 import { startEmojiPictures } from "./emoji";
 import { embed } from "./embed";
 import { KEY_EVENT } from "./keys";
@@ -38,7 +38,7 @@ const labelled = (onclick: () => void, ...after: Node[]) => {
 };
 const demoKeys = [0, 1].map((i) => labelled(() => demo(stage.live.place.room, i)));
 const codeKey = labelled(() => { stage.showKeys(["escape", "space"], 0); code(); }, keycaps("Esc", "Space"));
-const spinKey = labelled(() => play(tour(), 130, () => {}), keycaps("Tab"));
+const spinKey = labelled(() => { playing++; stage.live.demo("tour"); }, keycaps("Tab"));
 const trayKeys = h("div", { class: "demo-keys", hidden: true }, ...demoKeys.map((d) => d.key), spinKey.key, codeKey.key);
 const showKeys = () => {
   const room = stage.live.place.room;
@@ -141,12 +141,6 @@ const pyramid = (): string[] => {
     ...(row < size - 1 ? ["up"] : []),
   ])];
 };
-// Blocks' camera, Tab held with the arrows, once around in quarters: rising to look down on the build,
-// sweeping down low, staying low, then back up to the resting tilt at the front. Each token is a turn
-// step, then a tilt step with u or d, so the view tilts while it turns instead of only spinning.
-const TOUR = "ru ru ru r r rd rd rd rd r r r r r r ru r r r r";
-const ARROW: Record<string, string> = { r: "right", u: "up", d: "down" };
-const tour = (): string[] => TOUR.split(" ").flatMap((t) => [...t].map((c) => `tab+${ARROW[c]}`));
 const line = (text: string): string[] => [...text.toLowerCase()].map((c) => c === " " ? "space" : c).concat("enter");
 const TYPE_MS = 120;
 
@@ -171,14 +165,14 @@ addEventListener(KEY_EVENT, () => { if (stage.live.place.room === "art") artUsed
 
 // Each room's demos: keys Purple gets on the laptop, ms apart ("_" waits a beat).
 // typed: the line Purple gets, shown in code type after the label.
-type Demo = { label: string; typed?: string; keys: () => string[]; ms: number; letters?: boolean };
+type Demo = { label: string; typed?: string; keys: () => string[]; ms: number; mode?: DemoMode };
 const DEMOS: Partial<Record<Room, Demo[]>> = {
   art: [{ label: "Paint a heart", keys: () => [...(artUsed ? [] : [...repeat(10, "down"), ...repeat(30, "right")]), ...paint(HEART)], ms: 35 }],
   music: [
     // Twinkle Twinkle Little Star, on the middle row's scale.
     { label: "Play a song", keys: () => "a a g g h h g _ f f d d s s a".split(" "), ms: 330 },
     // In Letters saying sounds: c, a, t, then Space says the word they spell.
-    { label: "Spell cat", keys: () => "_ c _ a _ t _ _ space".split(" "), ms: 500, letters: true },
+    { label: "Spell cat", keys: () => "_ c _ a _ t _ _ space".split(" "), ms: 500, mode: "letters" },
   ],
   play: ["red + blue", "say cat + cat x 5"].map((typed) => ({ label: "Type", typed, keys: () => line(typed), ms: TYPE_MS })),
   blocks: [{ label: "Build a pyramid", keys: pyramid, ms: 70 }],
@@ -207,7 +201,7 @@ function demo(room: Room, i: number) {
   // Its keys are for the room itself, not the code line.
   if (stage.live.place.code) return code(() => demo(room, i));
   tell({ demoed: room });
-  stage.live.demo(d.letters);
+  stage.live.demo(d.mode);
   play(d.keys(), d.ms, () => stage.live.prompt("Your turn!"));
 }
 

@@ -42,7 +42,7 @@ from . import art_room
 from .art_room import ARROW_HOLD_REPEAT_THRESHOLD, HOLD_ACCEL_MULTIPLIER, brush_for_key, onto_grid
 from .blocks_code import WORDS, BlocksCodeRunner
 from .blocks_guide import MIN_W, Guide, columns
-from .blocks_view import DEPTH, HEIGHT, PAPER_FLOOR, REST_PITCH, WIDTH, Camera, Painter, bbox, column_shape, joined, shape
+from .blocks_view import DEPTH, HEIGHT, PAPER_FLOOR, REST_PITCH, WIDTH, Camera, Painter, bbox, column_shape, joined, lerp, shape
 
 ICON_CUBE = "\U000F01A7"     # nf-md-cube_outline
 REST_TILT = round(math.degrees(REST_PITCH))
@@ -53,6 +53,8 @@ TILTS = (15, 75)             # degrees down the view looks, from the side to nea
 LOOK_PULL, LOOK_SPEED, LOOK_NEAR = 10.0, 240.0, 0.5   # the view closes this share of the way to its goal a second, at most this many degrees a second, and lands within this
 HELD_LOOK_S = 0.25           # a held arrow's view keeps moving this long past its last repeat, however slow the frames:
                              # landing between repeats would build the resting picture, the slowest frame there is
+TOUR_S = 4.0                 # Studio's Try tour: once around, through these (share of the way, tilt): looking down, low, back to rest
+TOUR_TILTS = ((0.3, TILTS[1]), (0.7, TILTS[0]), (1.0, REST_TILT))
 LOOK_BOUNCE = 5.0            # degrees the view springs back off a tilt stop when an arrow pushes it past
 TURN_DETAIL_BLOCKS = 600     # blocks; past this the moving view drops shadows
 TURN_FRAME_BUDGET_S = 0.012  # a detailed moving frame slower than this lowers that limit to its block count
@@ -105,6 +107,10 @@ def bubble_radius(cam, x, z, lift: float = 0.0) -> float:
                         (cam.at(x + i, HOVER + lift + j, z + k) for i in (a, b) for j in (a, b) for k in (a, b)))
 
 
+def eased(t: float) -> float:
+    return t * t * (3 - 2 * t)
+
+
 @lru_cache(maxsize=4)
 def resting_camera(yaw: float, tilt: float, w: int, h: int) -> Camera:
     """The camera for a view at rest, in degrees: `yaw` is how far the floor sits off its side's straight-on view."""
@@ -145,7 +151,7 @@ class BlocksRoom(Room):
         # and how far off straight on the floor it is sized to fit sits. Then where it is now.
         self._goal = [0.0, float(REST_TILT), 0.0]
         self._look = list(self._goal)
-        self._look_timer = self._looked = None
+        self._look_timer = self._looked = self._tour = None
         self._held_until = 0.0         # time.monotonic() a held arrow keeps the view moving until
         self._tab = None              # while Tab is down: whether an arrow has looked around with it
         self._turn_detail_limit = TURN_DETAIL_BLOCKS
@@ -175,6 +181,7 @@ class BlocksRoom(Room):
         self.app.set_legend(self._color, visible=True)
 
     def on_leave(self):
+        self._end_tour()
         self.code_panel = None
         self._tab = None
 
@@ -536,6 +543,28 @@ class BlocksRoom(Room):
         resting tilt, so a tap always lands on a standard view however far the view was looked around."""
         self._aim(yaw=90.0 * (self._quarters - 1), tilt=REST_TILT)      # clockwise, seen from above
 
+    def tour(self):
+        """Once around to the front, smoothly rising to look down and dipping low on the way."""
+        self._end_tour()
+        yaw, start = self._goal[0], time.monotonic()
+        keys = ((0.0, self._goal[1]),) + TOUR_TILTS
+        end = 360.0 * math.ceil((yaw + 180) / 360)
+
+        def step():
+            now = time.monotonic()
+            t = min(1.0, (now - start) / TOUR_S)
+            (a, ta), (b, tb) = next((k, n) for k, n in zip(keys, keys[1:]) if t <= n[0])
+            self._held_until = now + HELD_LOOK_S
+            self._aim(yaw=lerp(yaw, end, eased(t)), tilt=lerp(ta, tb, eased((t - a) / (b - a))))
+            if t == 1.0:
+                self._end_tour()
+        self._tour = self.app.timers.every(1 / 60, step)
+
+    def _end_tour(self):
+        if self._tour is not None:
+            self._tour.stop()
+            self._tour = None
+
     def look_around(self, direction: str, held: bool = False):
         """Tab with an arrow: one step around, the near edge going the arrow's way, or up or down.
         A held arrow keeps the view just moving."""
@@ -614,6 +643,7 @@ class BlocksRoom(Room):
 
     # ---------------------------------------------------------------- input
     async def handle(self, action):
+        self._end_tour()
         if not isinstance(action, CharacterAction):
             self._stamps.clear()
         if self.code_panel is None and isinstance(action, ControlAction) and action.action == "space":

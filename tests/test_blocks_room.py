@@ -1133,6 +1133,24 @@ def test_home_puts_the_cursor_in_the_middle_on_the_ground_from_the_front():
     run(go())
 
 
+def test_tour_goes_through_every_tilt_and_rests_at_the_front_unless_a_key_stops_it(monkeypatch):
+    async def go():
+        app, room = _blocks()
+        now = [100.0]
+        monkeypatch.setattr(blocks_room.time, "monotonic", lambda: now[0])
+        room.tour()
+        tilts = set()
+        while room._tour is not None:
+            now[0] += 0.1
+            room._tour._fn()
+            tilts.add(round(room._goal[1]))
+        assert {TILTS[0], TILTS[1]} <= tilts and room._goal == [360.0, REST_TILT, 0.0]
+        room.tour()
+        await press(app, "right")
+        assert room._tour is None
+    run(go())
+
+
 def test_arrows_move_again_when_a_menu_took_the_release_of_tab():
     async def go():
         app, room = _blocks()

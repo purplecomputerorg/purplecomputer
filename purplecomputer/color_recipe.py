@@ -8,7 +8,7 @@ import pygame
 from . import palette as P
 from .color_mixing import mix_colors_paint
 from .palette import ASDF_ROW, QWERTY_ROW, ZXCV_ROW, get_key_color
-from .ui import CODE_HINT, HINT_PICTURES, draw_key_hint
+from .ui import CODE_HINT, HINT_PICTURES, auto_ink, draw_key_hint
 
 HUE_ROWS = [[k for k in row if k.isalpha()] for row in (QWERTY_ROW, ASDF_ROW, ZXCV_ROW)]   # red, yellow, blue
 EXAMPLE_KEY = "f"
@@ -90,9 +90,9 @@ HINT_PICTURES["pick"] = _pick_picture
 
 
 def draw_color_cap(g, text: str, fill: str, cap: pygame.Rect, px: int, radius: int | None = None):
-    """A keycap filled with its sticker color, the letter in whichever ink reads on it."""
+    """A keycap filled with its sticker color, the letter in whichever theme ink reads better on it."""
     g.rect(fill, cap, radius=round(px * 0.5) if radius is None else radius)
-    g.draw_text(text, px, cap.centerx, cap.centery, "mono-bold", P.ON_PRIMARY if P.luminance(fill) > 0.5 else "#FFFFFF", anchor="center")
+    g.draw_text(text, px, cap.centerx, cap.centery, "mono-bold", auto_ink(fill), anchor="center")
 
 
 def chord(mix: tuple, brush: tuple, new: tuple) -> tuple:

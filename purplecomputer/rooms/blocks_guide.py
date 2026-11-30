@@ -10,7 +10,8 @@ import pygame
 from .. import palette as P
 from ..gfx import rgb
 from ..palette import get_key_color
-from ..ui import DOWN, LEFT, RIGHT, UP, draw_key, keycap_size
+from ..ui import DOWN, LEFT, RIGHT, UP, draw_key, key_radius, keycap_size
+from ..color_recipe import draw_color_cap
 from . import art_room
 from .blocks_view import DEPTH, HEIGHT, REST_PITCH, WIDTH, Camera, Painter
 
@@ -18,17 +19,18 @@ QUIET, LIT = 150, 255          # a row's alpha, and while its key is held
 MIN_W = 13                     # vw: a side narrower than this shows no column
 REACH = 1.7                    # cells on screen from the cursor's middle to the right edge of its bubble and keys
 BUILD, LOOK = "build", "look"
-# Each row: (name, keys, picture, words). Keys are names, "+", "arrows" (the four, as on the keyboard),
+MORE = "…"
+# Each row: (name, keys, picture, words). Keys are names, "+", MORE (and so on), "arrows" (the four, as on the keyboard),
 # and "hold X"; a picture is an image name or a little scene: (blocks, wire boxes, cell it centers on, height,
 # a drop: (how high the falling block is, its key), a lifted floor's height, and an arrow: (from, to) points),
 # drawn as the room draws them. Rows sharing a name are one group: they light together, and a row without
 # words or a picture leaves them to the next.
 ROWS = {
     BUILD: ("Build", [
-        ("type", ["A", "Z"], ({}, [], (1, 1), 1.5, (1.0, "a")), "letters drop blocks"),
+        ("type", ["Q", "A", "Z", MORE], ({}, [], (1, 1), 1.5, (1.0, "a")), "press any letter to drop a block"),
         ("move", ["arrows"], ({}, [((0, 1, 0), 70), ((1, 1, 0), 255)], (0.5, 1), 0.5, None, None,
                   ((0.2, 0, 0.5), (1.9, 0, 0.5))), "move around the floor"),
-        ("lift", ["Enter"], ({}, [((1, 1, 2), 255)], (1.6, 0.7), 1.5, None, 2, ((3.2, 0.2, -0.1), (3.2, 1.9, -0.1))), ""),
+        ("lift", ["Enter"], ({}, [((1, 1, 2), 255)], (1.5, 1.2), 1.5, None, 2, ((3.2, 0.2, -0.1), (3.2, 1.9, -0.1))), ""),
         ("lift", ["hold Shift", "+", UP, DOWN], None, "raise the floor"),
         ("lift", ["hold Enter"], None, "back down"),
     ]),
@@ -127,8 +129,17 @@ def _keys(g, px, x, cy, keys) -> int:
             x = _cluster(g, round(px * 0.75), x, cy) + px // 3
         elif part == "+":
             x = g.draw_text("+", px, x, cy, "mono", P.MUTED, anchor="midleft").right + px // 3
-        elif len(part) == 1 and part.isalpha():
-            x = draw_key(g, part, px, x, cy, fill=get_key_color(part.lower()), ink=art_room.CANVAS_BG).right + px // 3
+        elif part == MORE:
+            r = max(2, round(px * 0.14))
+            x += r * 2      # dots sit on the letters' baseline, a little apart from the last key
+            for i in range(3):
+                pygame.draw.circle(g.surface, rgb(P.MUTED), (x + r + i * r * 3, cy + round(px * 0.4)), r)
+            x += r * 8 + px // 3
+        elif len(part) == 1 and part.isalpha():     # flat, as the color mix hint draws letters
+            w, h = keycap_size(g, part, px)
+            cap = pygame.Rect(x, cy - h // 2, max(w, h), h)
+            draw_color_cap(g, part, get_key_color(part.lower()), cap, px, key_radius(px))
+            x = cap.right + px // 3
         else:
             x = draw_key(g, part, px, x, cy).right + px // 3
     return x
@@ -152,7 +163,7 @@ def _scene(side, blocks, boxes, focus, lift, drop=None, glass=None, arrow=None) 
     big = 2 * side
     cam = Camera(0.55, REST_PITCH + 0.12, big, big, fit=0.55)
     (fx, fy) = cam.at(focus[0] + 0.5, lift, focus[1] + 0.5)
-    zoom = 7 if drop else 4.5 if glass else 6
+    zoom = 7 if drop else 3.9 if glass else 6
     cam = cam.zoomed(zoom, (fx - big / zoom / 2, fy - big / zoom / 2))
     surf = pygame.Surface((big, big), pygame.SRCALPHA)
     painter = Painter(cam, {p: get_key_color(k) for p, k in blocks.items()}, hazy=False)

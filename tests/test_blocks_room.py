@@ -237,6 +237,26 @@ def test_backspace_eats_down_from_the_cursor_then_steps_left():
     run(go())
 
 
+def test_backspace_refills_its_spot_without_moving_the_floor():
+    async def go():
+        app, room = _blocks()
+        x, z = room._x, room._z
+        await type_text(app, "aaaaa")
+        await press(app, "backspace")
+        assert room._hover == 0 and room._cursor_y() == 4                 # the floor stays down; the next letter refills the top
+        await press(app, "right")
+        await type_text(app, "s")
+        assert (x + 1, z, 0) in room._blocks                              # nothing floats in the next column
+        await press(app, "left")
+        for _ in range(2):
+            await press(app, "down", shift_held=True)                     # into the tower, at 2
+        await press(app, "backspace")
+        assert room._hover == 2 and (x, z, 2) not in room._blocks
+        await type_text(app, "d")
+        assert (x, z, 2) in room._blocks                                  # the hole is filled again
+    run(go())
+
+
 def test_backspace_steps_over_empty_columns_and_stops_at_the_edge():
     async def go():
         app, room = _blocks()

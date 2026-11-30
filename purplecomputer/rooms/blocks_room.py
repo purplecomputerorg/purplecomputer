@@ -420,17 +420,17 @@ class BlocksRoom(Room):
         return strength, max(strength, LIFT_REST), y
 
     def _erase(self):
-        """Backspace: the highest block at or below the cursor goes, and the cursor
-        drops to its spot. With none left there, step left and take that column's top."""
+        """Backspace: the highest block at or below the cursor goes, and the next letter goes in its spot,
+        while the floor stays where it was chosen. With none left there, step left and take that column's top."""
         below = [y for y in self._column() if y <= self._cursor_y()]
         self._next = None
         if not below:
             if not self._move("left"):
                 return
             below = self._column()
-        self._hover = max(below, default=0)
         if below:
-            del self._blocks[(self._x, self._z, self._hover)]
+            del self._blocks[(self._x, self._z, max(below))]
+            self._next = (self._x, self._z, max(below), False)
             self._changed((self._x, self._z))
 
     def _changed(self, cell=None, landed: bool = True):

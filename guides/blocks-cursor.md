@@ -52,7 +52,7 @@ Tried and dropped: **a round platter under the floor, turning a quarter at a tim
 
 The aim is keys nobody has to think about. Height comes from typing, so the arrows are free for the floor.
 
-- **Letters always build up.** A block drops into the column and lands on top of what is there; the cursor stays. That is the contrast with Art, where typing runs along. Backspace takes the top block off, so typing and Backspace are up and down while building.
+- **Letters always build up.** A block drops into the column and lands on top of what is there; the cursor stays. That is the contrast with Art, where typing runs along. Backspace takes the top block off and the next letter refills its spot, so typing and Backspace are up and down while building. It never moves the floor: the spot is kept only for that column (`_next`), so moving away goes back to the chosen height.
 - **The four arrows move the cursor across the floor**, Up away from the viewer and Down toward them: the floor runs up the screen as it goes back, so that is how it looks.
 - **A letter held while an arrow moves the cursor lays a line**, any of the four ways: a row, or a wall's first course.
 - **Shift with Up or Down** moves the cursor's height without building, onto blocks too (typing there mixes into them). That height stays put as the cursor moves, for bridges and floating blocks. The footer shows it while Shift is down.

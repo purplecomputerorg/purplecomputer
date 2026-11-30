@@ -26,18 +26,22 @@
 #let at(x, y, body) = place(top + left, dx: x, dy: y, body)
 #let margin = 0.27in
 #let right-col = 3.55in
-#let logo = (top: 0.25in, h: 0.58in)
+#let logo = (top: 0.22in, h: 0.42in)
 #let lists-top = 2.40in
 
 // The mascot, cropped from assets/logo.svg's 200-unit box to the bot itself (x 55..145, y 41..170)
 #let logo-s = logo.h / 129
 #at(0.31in - 55 * logo-s, logo.top - 41 * logo-s, image("/assets/logo.svg", width: 200 * logo-s))
-// Cap centered on the mascot's middle
-#at(0.87in, 0.48in, t(1230 * px, weight: "bold")[Welcome to Purple Computer and thank you!])
+// A small lockup: the title's cap centered on the face (svg y 110), 0.16in right of the body (x 145)
+#context {
+  let title = t(1230 * px, weight: "bold")[Welcome to Purple Computer and thank you!]
+  at(0.31in + 90 * logo-s + 0.16in, logo.top + 69 * logo-s - measure(title).height / 2, title)
+}
 
 // The open band between the header and the lists holds the key and the fridge note, each
 // centered in it vertically
-#let band = (top: logo.top + logo.h, bottom: lists-top)
+// Below the header, a full-width strip left open for a handwritten note
+#let band = (top: logo.top + logo.h + 0.19in, bottom: lists-top)
 #let in-band(x, body) = context at(x, (band.top + band.bottom - measure(body).height) / 2, body)
 
 // The slot the Purple Key sits in and its label, centered from the left margin to the fridge note
@@ -57,11 +61,11 @@
 #at(right-col, lists-top, heading[Under this card:])
 #at(right-col, 2.74in, items[Sticker sheets and][guide cards])
 
-// Hand-drawn arrow from "guide cards" down toward what's under the card; x is from the column's left
+// Hand-drawn arrow from past the "Under this card" items down toward what's under the card; x is from the column's left
 #at(right-col, 0in, curve(stroke: (paint: purple, thickness: 1.3pt, cap: "round", join: "round"),
-  curve.move((1.03in, 3.07in)),
-  curve.cubic((1.36in, 3.12in), (1.53in, 3.4in), (1.41in, 3.74in)),
-  curve.move((1.32in, 3.62in)), curve.line((1.41in, 3.74in)), curve.line((1.53in, 3.64in)),
+  curve.move((1.51in, 3.0in)),
+  curve.cubic((1.81in, 3.02in), (2.03in, 3.38in), (1.95in, 3.74in)),
+  curve.move((1.86in, 3.62in)), curve.line((1.95in, 3.74in)), curve.line((2.07in, 3.64in)),
 ))
 
 #at(margin, 3.68in, t(1093 * px, fill: ink-dim)[We're a small family business. If you like Purple, please spread the word!])

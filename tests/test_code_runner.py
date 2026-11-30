@@ -581,3 +581,39 @@ class TestArtCommandsMidLine:
         canvas = self._cells("color mint right 2")
         assert canvas._last_key_color.upper() == "#98FF98"
         assert canvas._painted_positions == self._cells("right 2")._painted_positions
+
+
+class TestBracketedRepeat:
+    @staticmethod
+    def _texts(line):
+        from purplecomputer.code_runner import flatten_commands, parse_lines
+        return [c['text'] for c in flatten_commands(parse_lines([line]))]
+
+    def test_the_loop_ends_at_its_bracket(self):
+        assert self._texts("(repeat 3 rest) abc") == ["rest"] * 3 + ["abc"]
+        assert self._texts("abc (repeat 2 d) e") == ["abc", "d", "d", "e"]
+
+    def test_groups_nest(self):
+        assert self._texts("(repeat 2 (repeat 2 a) b) c") == ["a", "a", "b", "a", "a", "b", "c"]
+
+    @pytest.mark.parametrize("line", ["(abc) d", "(repeat 2 a", "repeat 2 a)", "abc)", "(2 + 3) x 4"])
+    def test_other_brackets_stay_as_they_were(self, line):
+        from purplecomputer.code_runner import _split_groups
+        assert _split_groups(line) is None
+
+    def test_play_math_brackets_still_work(self):
+        from purplecomputer.rooms.play_room import SimpleEvaluator
+        from purplecomputer.code_runner import PlayCodeRunner
+        results = PlayCodeRunner(SimpleEvaluator()).run(["(2 + 3) x 4"])
+        assert len(results) == 1 and "20" in results[0]
+
+    def test_art_color_carries_into_the_group(self):
+        from purplecomputer.code_runner import ArtCodeRunner
+        def painted(line):
+            canvas = _FakeCanvas()
+            asyncio.run(ArtCodeRunner(canvas).run([line]))
+            return canvas._painted_positions
+        assert painted("red (repeat 2 right 2) up 3") == painted("red right 2 right 2 up 3")
+
+    def test_music_speed_holds_through_the_group(self, monkeypatch):
+        assert TestMusicSpeed._gaps(["fast (repeat 2 a) b"], monkeypatch) == [0.04, 0.04]

@@ -2,7 +2,7 @@
 Code runners for each room.
 
 Parse and execute code from REPL input.
-Shared syntax: inline `repeat N cmd1, cmd2` across all rooms.
+Shared syntax: inline `repeat N cmd1, cmd2` across all rooms, ending at its bracket in `(repeat N cmd) more`.
 """
 
 import asyncio
@@ -106,7 +106,7 @@ def correct_repeat_typo(line: str, corrections: list | None = None) -> str:
     if len(words) < 2 or len(words[0]) < 3:
         return line
     first = words[0].lower()
-    if first == 'repeat' or get_content().is_exact_word(first):
+    if first == 'repeat' or not first.isalpha() or get_content().is_exact_word(first):   # `(repeat` is a group
         return line
     if fuzzy_match_small(first, ['repeat'], cutoff=0.7):
         fixed = 'repeat ' + words[1]
@@ -114,6 +114,21 @@ def correct_repeat_typo(line: str, corrections: list | None = None) -> str:
             corrections.append((line, fixed))
         return fixed
     return line
+
+
+def _split_groups(line: str) -> list[str] | None:
+    """`(repeat 3 a) b`: each bracketed repeat a line of its own between the text around it, so the loop ends at
+    its bracket; None when there's none. Other brackets (Play's math) and unmatched ones stay as they are."""
+    parts, depth, start, last = [], 0, 0, 0
+    for i, ch in enumerate(line):
+        if ch == '(':
+            start, depth = (i if depth == 0 else start), depth + 1
+        elif ch == ')' and depth:
+            depth -= 1
+            if depth == 0 and is_repeat_start(line[start + 1:i]):
+                parts += [line[last:start], line[start + 1:i]]
+                last = i + 1
+    return [p for p in parts + [line[last:]] if p.strip()] if parts else None
 
 
 def parse_lines(lines: list[str], split_commands: bool = True,
@@ -132,6 +147,9 @@ def parse_lines(lines: list[str], split_commands: bool = True,
     """
     result = []
     for line in lines:
+        if not is_repeat_start(line) and (groups := _split_groups(line)):   # a loop's own brackets are its body's
+            result.extend(parse_lines(groups, split_commands, corrections))
+            continue
         line = correct_repeat_typo(line.strip(), corrections)
         if not line:
             continue
@@ -173,6 +191,10 @@ def peel_before_repeat(words: list[str], lead: int, corrections: list) -> list[s
         if rest.split()[0].lower() == 'repeat':
             return [" ".join(words[:lead]), rest]
     return [" ".join(words)]
+
+
+def is_repeat_start(line: str) -> bool:
+    return re.match(r'\s*repeat\b', line, re.I) is not None
 
 
 def is_repeat_line(text: str) -> bool:
@@ -518,7 +540,6 @@ class MusicCodeRunner:
         return True
 
     _BEAT_WORD = re.compile(r'\b(fast|slow|pause|rest)\b', re.I)
-    _SPEEDS = {'fast': SPEED_FAST, 'slow': SPEED_SLOW}
 
     async def _play_notes(self, text: str) -> None:
         """Play characters as notes; a fast or slow anywhere among them holds to the end of the line, and
@@ -528,8 +549,8 @@ class MusicCodeRunner:
             return await self._play_keys(text)
         await self._play_keys(text[:m.start()])
         word = m[1].lower()
-        if word in self._SPEEDS:
-            self._delay = self._SPEEDS[word]
+        if word in ('fast', 'slow'):
+            self._delay = getattr(self, f'SPEED_{word.upper()}')
         else:
             await self._beat(None)
         if (after := text[m.end():].strip()) and not await self._run_command_table(after):

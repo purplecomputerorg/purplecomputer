@@ -90,9 +90,9 @@
 
 #gap
 #panel(title: [Like it? Install it])[
-  Hold #key("Esc") for 3 seconds to open the Parent Menu, then choose *Install*. Purple then starts without the Purple Key.
+  Hold #key("Esc") for 3 seconds, then choose *Install*.
   #v(1pt)
-  #text(fill: ink-med)[Installing erases everything else on the laptop.]
+  #text(fill: ink-med)[This erases everything else on the laptop. You can put Windows or macOS back later: #box(text(fill: purple)[purplecomputer.org/help])]
 ]
 
 #gap

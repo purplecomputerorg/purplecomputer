@@ -1108,7 +1108,7 @@ def test_the_guide_holds_still_however_the_view_turns_or_tilts():
     run(go())
 
 
-def test_the_lifted_floor_shows_while_a_block_would_float_and_fades_to_its_rim_after_shift(monkeypatch):
+def test_the_lifted_floor_stays_at_the_chosen_height_and_fades_to_its_rim_after_shift(monkeypatch):
     async def go():
         app, room = _blocks()
         now = [100.0]
@@ -1118,17 +1118,21 @@ def test_the_lifted_floor_shows_while_a_block_would_float_and_fades_to_its_rim_a
         for _ in range(3):
             await press(app, "up", shift_held=True)
         now[0] += blocks_room.LIFT_SLIDE_S / 2
-        strength, h = room._lifted()
+        strength, _, h = room._lifted()
         assert strength == 1 and 2 < h < 3                                # it slides up to its new height
         now[0] += blocks_room.LIFT_SLIDE_S / 2
-        assert room._lifted() == (1.0, 3)
+        assert room._lifted() == (1.0, 1.0, 3)
         app._draw()
         now[0] += blocks_room.LIFT_HOLD_S + blocks_room.LIFT_FADE_S
-        assert room._lifted() == (0.0, 3)                                 # a moment after Shift: only its rim
+        assert room._lifted() == (0.0, blocks_room.LIFT_REST, 3)          # a moment after Shift: only its rim
         app._keyboard_state_machine._shift_held = True
         assert room._lifted()[0] == 1                                     # Shift down again brings it back
-        room._blocks.update({(room._x, room._z, y): "#ff0000" for y in range(3)})
-        assert room._lifted() is None                                     # a block there would not float
+        app._keyboard_state_machine._shift_held = False
+        room._blocks.update({(room._x + 1, room._z, y): "#ff0000" for y in range(6)})
+        await press(app, "right")
+        assert room._cursor_y() == 6 and room._lifted()[1:] == (blocks_room.LIFT_REST, 3)   # a taller tower pokes through it
+        room._to_ground()
+        assert room._lifted() is None                                     # back on the ground: gone
     run(go())
 
 

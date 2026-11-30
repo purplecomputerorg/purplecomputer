@@ -394,7 +394,7 @@ class BlocksRoom(Room):
                 self.app.show_hold_nudge(f"Hold Enter to {GROUND_VERB}")
             self._knock(0, 0, rise)
             return False
-        self._lift = (self._cursor_y(), y, time.monotonic())
+        self._lift = (self._hover or self._cursor_y(), y, time.monotonic())
         self._hover = y
         self._next = (self._x, self._z, y, True)
         self._lift_timer = self._lift_timer or self.app.timers.every(1 / 30, self._lift_tick)
@@ -407,17 +407,17 @@ class BlocksRoom(Room):
         self.app.invalidate()
 
     def _lifted(self):
-        """(how strong, at what height) the lifted floor shows, or None: a glass floor at the height the next block
-        lands, only while it would float there, full while Shift is held and fading to its rim a moment after it moved."""
-        y, now = self._cursor_y(), time.monotonic()
-        if y == 0 or self._ground(y) >= y or (self._x, self._z, y) in self._blocks:
+        """(how strong, its rim, at what height) the lifted floor shows, or None: a glass floor at the chosen height,
+        level as the cursor moves while blocks poke through it, full while Shift is held and fading to its rim a
+        moment after it moved."""
+        if not (y := self._hover):
             return None
-        since = now - self._lift[2] if self._lift else math.inf
+        since = time.monotonic() - self._lift[2] if self._lift else math.inf
         strength = 1.0 if self.app._keyboard_state_machine.shift_active else min(1.0, max(0.0, 1 - (since - LIFT_HOLD_S) / LIFT_FADE_S))
         if self._lift and self._lift[1] == y and since < LIFT_SLIDE_S:
             t = since / LIFT_SLIDE_S
             y = self._lift[0] + (y - self._lift[0]) * (1 - (1 - t) ** 2)
-        return strength, y
+        return strength, max(strength, LIFT_REST), y
 
     def _erase(self):
         """Backspace: the highest block at or below the cursor goes, and the cursor
@@ -1049,14 +1049,14 @@ class BlocksRoom(Room):
         over = self._square(cam, vx, vz, HOVER + 0.5, round(CURSOR_REACH * cam.cell(vx, HOVER, vz)))
         whole = over.union(cam.column_rect(vx, vz))
         if lifted := self._lifted():
-            whole = whole.union(self._lift_rect(cam, vx, vz, lifted[1]))
+            whole = whole.union(self._lift_rect(cam, vx, vz, lifted[-1]))
         return whole.clip(layer), over.clip(layer)
 
     def _lift_rect(self, cam, x, z, h) -> pygame.Rect:
         r = LIFT_REACH
         return bbox([cam.at(x + a, h, z + b) for a in (-r, r + 1) for b in (-r, r + 1)]).inflate(8, 8)
 
-    def _lifted_floor(self, surf, painter, x, z, strength, h):
+    def _lifted_floor(self, surf, painter, x, z, strength, rim_strength, h):
         """A patch of glass floor at height h around the column: a light checker with a clear edge."""
         r = LIFT_REACH
 
@@ -1068,7 +1068,7 @@ class BlocksRoom(Room):
                     tile = [cam.at(x + dx + a, h, z + dz + b) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
                     pygame.draw.polygon(layer, (*ink, round((55 if (x + dx + z + dz) % 2 else 30) * edge * strength)), tile)
             rim = [cam.at(x + a, h, z + b) for a, b in ((-r, -r), (r + 1, -r), (r + 1, r + 1), (-r, r + 1))]
-            pygame.draw.polygon(layer, (*ink, round(170 * max(strength, LIFT_REST))), rim, 2 * cam.zoom)
+            pygame.draw.polygon(layer, (*ink, round(170 * rim_strength)), rim, 2 * cam.zoom)
         self._smooth(surf, painter, self._lift_rect(painter.cam, x, z, h), draw)
 
     def _square(self, cam, x, z, h, reach: int) -> pygame.Rect:

@@ -10,4 +10,4 @@ def test_correction_survives_repaints_until_next_edit():
     assert f.recall_text() == "greem → green"
     f.insert("r")
     f.clear()
-    assert f.recall_text() == "Enter to try again: green"
+    assert f.recall_text() == "Enter to do it again: green"

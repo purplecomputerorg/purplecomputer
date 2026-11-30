@@ -335,7 +335,7 @@ def test_code_status_row_shows_what_code_changed(name, code, shown):
 
 @pytest.mark.parametrize("name, code, hint", [
     ("art", "repeet 2 right 3", "repeet 2 right 3 → repeat 2 right 3"),
-    ("art", "abcd", "Enter to try again: abcd"),
+    ("art", "abcd", "Enter to do it again: abcd"),
     ("music", "plai marimbba", "plai marimbba → play marimba"),
     ("music", "letter", "letter → letters"),
     ("music", "chooze marimba abc", "chooze marimba abc → choose marimba abc"),

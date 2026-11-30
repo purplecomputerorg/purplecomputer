@@ -984,9 +984,11 @@ class MusicRoom(Room):
         return self.code_panel is not None
 
     def _shift_notes(self, held: bool = True) -> bool:
-        """Held Shift plays notes by name (not a tap, so a stray one can't): in Notes, when a parent left it on;
-        `held` asks whether Shift is down now."""
-        on = self.app._music_note_names_enabled and not self.letters_mode and not self.app._littles_mode
+        """Held Shift plays notes by name (not a tap, so a stray one can't): in Notes, when a parent left it on,
+        and not while typing code, where Shift makes capitals and code has `notes`; `held` asks whether Shift is
+        down now."""
+        on = self.app._music_note_names_enabled and not self.letters_mode and not self.app._littles_mode \
+            and self.code_panel is None
         return on and (not held or self.app._keyboard_state_machine.shift_held)
 
     def _note_key(self, letter: str):
@@ -1389,8 +1391,9 @@ class MusicRoom(Room):
             cx = (xs[dial] + xs[dial + 1]) // 2
             knob = _dial(round(h * 0.84), dial, self.synth[dial])
             g.surface.blit(knob, knob.get_rect(center=(cx, ys[0] + round(h * 0.37))))
-            label = key if self.code_panel is None else dial_synth.NAMES[dial]
-            g.draw_text(label, round(letter_px * 0.75), cx, ys[0] + round(h * 0.78), "mono-bold", P.TEXT, anchor="center")
+            label, px, face, ink = (key, letter_px * 0.75, "mono-bold", P.TEXT) if self.code_panel is None \
+                else (dial_synth.NAMES[dial], letter_px * 0.5, "mono", P.MUTED)
+            g.draw_text(label, round(px), cx, ys[0] + round(h * 0.78), face, ink, anchor="center")
         self._draw_wave(g, pygame.Rect(xs[4], ys[0], xs[10] - xs[4], h).inflate(-h // 5, -h // 5))
 
     def _draw_wave(self, g, rect):

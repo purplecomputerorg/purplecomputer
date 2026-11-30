@@ -595,6 +595,16 @@ def test_shift_and_a_note_letter_plays_that_note_in_the_middle_octave():
     run(go())
 
 
+def test_shift_in_the_code_panel_types_and_never_shows_note_names():
+    async def go():
+        app = make_app(room="music")
+        room = app.room
+        assert room._shift_notes(held=False)
+        room.open_code_panel()
+        assert not room._shift_notes(held=False)
+    run(go())
+
+
 def test_space_and_hold_enter_bring_back_the_song_quiet_cleared():
     async def go():
         app = make_app(room="music")

@@ -47,7 +47,7 @@ Connect a printer with a USB-B cable. Most printers have the port, even wireless
       [Personalize and build at #text(fill: purple)[studio.purplecomputer.org]],
       [Download your unique Purple Pack from Studio],
       [Plug in your Purple Key (or any USB drive) and drag your Purple Pack onto it
-       #v(1pt) #text(size: 7.6pt, fill: ink-med)[Your Purple Key can transfer files and still runs Purple.]],
+       #v(1pt) #text(size: 7.6pt, fill: ink-med)[Your Purple Key can transfer files and still run Purple.]],
     )
   ]
 ]

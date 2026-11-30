@@ -540,6 +540,20 @@ class TestMusicSpeed:
     def test_fast_after_slow_keeps_the_slow_note_long(self, monkeypatch):
         assert self._gaps(["slow abc fast abc"], monkeypatch) == [0.6, 0.6, 0.6, 0.04, 0.04]
 
+    @pytest.mark.parametrize("word", ["pause", "rest", "Pause"])
+    def test_a_quiet_word_is_one_beat_of_silence(self, word, monkeypatch):
+        assert self._gaps([f"ab {word} ab"], monkeypatch) == [0.2, 0.4, 0.2]
+
+    def test_quiet_beats_add_up_and_follow_the_speed(self, monkeypatch):
+        assert self._gaps(["slow a pause pause a fast a rest a"], monkeypatch) == [1.8, 0.6, 0.08]
+
+    def test_a_quiet_word_plays_no_note_and_words_containing_it_still_play(self):
+        from purplecomputer.code_runner import MusicCodeRunner
+        played = []
+        runner = MusicCodeRunner(play_key_fn=lambda k, m: played.append(k))
+        asyncio.run(runner.run(["rest restart"]))
+        assert played == list("RESTART")
+
 
 class TestArtCommandsMidLine:
     def _cells(self, line):

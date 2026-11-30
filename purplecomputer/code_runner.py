@@ -504,18 +504,23 @@ class MusicCodeRunner:
             self.set_key(names.index(name))
         return True
 
-    _SPEED_WORD = re.compile(r'\b(fast|slow)\b', re.I)
+    _BEAT_WORD = re.compile(r'\b(fast|slow|pause|rest)\b', re.I)
+    _SPEEDS = {'fast': SPEED_FAST, 'slow': SPEED_SLOW}
 
     async def _play_notes(self, text: str) -> None:
         """Play characters as notes; a fast or slow anywhere among them holds to the end of the line, and
         whatever command follows it runs, so `abc slow abc` slows the second abc and `slow notes cc` plays
-        by name."""
-        if not (m := self._SPEED_WORD.search(text)):
+        by name. pause and rest are a quiet beat."""
+        if not (m := self._BEAT_WORD.search(text)):
             return await self._play_keys(text)
         await self._play_keys(text[:m.start()])
-        self._delay = self.SPEED_FAST if m[1].lower() == 'fast' else self.SPEED_SLOW
-        if (rest := text[m.end():].strip()) and not await self._run_command_table(rest):
-            await self._play_notes(rest)
+        word = m[1].lower()
+        if word in self._SPEEDS:
+            self._delay = self._SPEEDS[word]
+        else:
+            await self._beat(None)
+        if (after := text[m.end():].strip()) and not await self._run_command_table(after):
+            await self._play_notes(after)
 
     async def _play_keys(self, text: str) -> None:
         for ch in text:
@@ -523,17 +528,22 @@ class MusicCodeRunner:
             if self._by_name:
                 lookup = self.note_key(lookup) or lookup
             if lookup in self._all_keys:
-                # The note before waited at its own speed; a slower one tops that up, so `fast abc slow abc`
-                # doesn't tuck the slow A into the fast run.
-                if (wait := self._delay - self._gap) > 0:
-                    await asyncio.sleep(wait)
-                if self.color_fn:
-                    self.color_fn(lookup)
-                self.play_key(lookup, self._mode)
-                if self.flash_fn:
-                    self.flash_fn(lookup)
-                await asyncio.sleep(self._delay)
-                self._gap = self._delay
+                await self._beat(lookup)
+
+    async def _beat(self, key: str | None) -> None:
+        """One beat at the current speed: the key's note, or quiet for None."""
+        # The beat before waited at its own speed; a slower one tops that up, so `fast abc slow abc`
+        # doesn't tuck the slow A into the fast run.
+        if (wait := self._delay - self._gap) > 0:
+            await asyncio.sleep(wait)
+        if key:
+            if self.color_fn:
+                self.color_fn(key)
+            self.play_key(key, self._mode)
+            if self.flash_fn:
+                self.flash_fn(key)
+        await asyncio.sleep(self._delay)
+        self._gap = self._delay
 
 
 # Vocabulary lists for fuzzy matching

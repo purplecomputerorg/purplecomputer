@@ -1666,6 +1666,28 @@ class TestSpeakable:
         speak = evaluator._make_speakable("5 x 5 ducks", result)
         assert speak == "5 times 5 ducks equals 25 ducks"
 
+    def test_colored_result_speaks_count_color_and_noun(self, evaluator):
+        for text, expected in [
+            ("2 x 3 light mint trexes", "equals 6 light mint trexes"),
+            ("2 x 3 mint trex", "equals 6 mint trexes"),
+            ("2 x 30 mint trex", "equals 60 mint trexes"),
+            ("2 x 10 mint trex", "equals 20 mint trexes"),
+            ("2 x 3 red blue cats", "equals 6 purple cats"),
+            ("3 x 4 mint trexes and 2 x 2 dogs", "equals 12 mint trexes and 4 dogs"),
+            ("2 + 3 dark red dogs", "equals 5 dark red dogs"),
+            ("2 + 3 cats blue", "equals 5 blue cats"),
+        ]:
+            result = evaluator.evaluate(text)
+            assert evaluator._make_speakable(text, result).endswith(expected), text
+
+    def test_different_colors_never_add_up(self, evaluator):
+        result = evaluator.evaluate("2 red dogs + 3 blue dogs")
+        assert "equals" not in evaluator._make_speakable("2 red dogs + 3 blue dogs", result)
+
+    def test_plural_uses_real_plural(self, evaluator):
+        result = evaluator.evaluate("2 x 3 trex")
+        assert evaluator._make_speakable("2 x 3 trex", result).endswith("equals 6 trexes")
+
     def test_joined_label_separated_in_speech(self, evaluator):
         # "5+5dinos" -> normalized to "5+5 dinos" so TTS gets a standalone "dinos"
         # instead of the fused token that espeak mispronounces.

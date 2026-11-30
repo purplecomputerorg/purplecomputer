@@ -26,7 +26,7 @@ def _cell_width(ch: str) -> int:
     """Visual cell width of one char in a monospace terminal (1 or 2)."""
     return 2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1
 
-from .content import OPERATOR_WORDS, DIGIT_OPERATOR_WORDS
+from .content import OPERATOR_WORDS, DIGIT_OPERATOR_WORDS, pluralize
 
 from .content import get_content
 from .color_mixing import mix_colors_paint, get_color_name_approximation
@@ -767,6 +767,11 @@ class SimpleEvaluator:
             elif len(all_colors) == 1:
                 return None  # Single color, fall through
             return None
+
+        # Two counts of one colored noun add up: "2 + 3 dark red dogs"
+        if any(a['tint'] and a['tint'] == b['tint'] and a['item'][:2] == b['item'][:2]
+               for a, b in zip(groups, groups[1:]) if a['item'] and b['item'] and a['item'][0] == 'emoji'):
+            self._last_computed = True
 
         MAX_INLINE_WIDTH = 80
         input_parts = []
@@ -1808,8 +1813,15 @@ class SimpleEvaluator:
         def speakable_result(res: str, input_prefix: str = "") -> str:
             if not res:
                 return ""
-            # Strip Rich markup and collapse spaces from colored blocks
-            first_line = ' '.join(_strip_markup(res.split('\n')[0]).split())
+            # A colored result reads "input → answer", or puts the answer on the
+            # next line when too wide. Tinted groups are tagged "#hex:🦖🦖" so
+            # they survive markup stripping.
+            lines = res.split('\n')
+            arrow = ' → ' in lines[0]
+            answered = arrow or (len(lines) > 1 and bool(self._SWATCH_PLUS.search(lines[0])))
+            first_line = lines[1] if answered and not arrow else lines[0]
+            first_line = self._TINT_GROUP.sub(r' \1:\2 ', first_line)
+            first_line = ' '.join(_strip_markup(first_line).split()).rpartition(' → ')[2]
 
             # Strip "= " prefix from pure math results
             if first_line.startswith("= "):
@@ -1848,23 +1860,24 @@ class SimpleEvaluator:
                         out.append(p)
                 return ' '.join(out)
 
-            # Handle multi-emoji label format (e.g., "6 🍌 2 🦁")
-            # Parse patterns like "N emoji N emoji ..."
+            # Counted or tinted emoji groups: "6 🍌 2 🦁", "#CFF7CF:🦖🦖🦖", "20 #CFF7CF:🦖"
             emoji_descs = []
             remaining = first_line.strip()
-            while remaining:
-                m = re.match(r'^(\d+)\s+(\S+)\s*', remaining)
-                if not m:
+            while m := self._SPOKEN_GROUP.match(remaining):
+                count, tint, run = m.groups()
+                unit = self._emoji_unit(run)
+                word = self._emoji_to_word(unit)
+                if not word or not (count or tint or answered):
                     break
-                count, emoji_part = int(m.group(1)), m.group(2).strip()
-                if self._is_emoji_str(emoji_part):
-                    emoji_char = emoji_part[0] if emoji_part else ''
-                    word = self._emoji_to_word(emoji_char)
-                    if word:
-                        emoji_descs.append(f"{count} {word}s" if count != 1 else f"1 {word}")
-                        remaining = remaining[m.end():].strip()
-                        continue
-                break
+                n = int(count) if count else len(run) // len(unit)
+                color = self._spoken_color(tint, input_text) if tint else ""
+                if emoji_descs and emoji_descs[-1][1:] == [color, word]:
+                    emoji_descs[-1][0] += n
+                else:
+                    emoji_descs.append([n, color, word])
+                remaining = remaining[m.end():]
+            emoji_descs = [' '.join(filter(None, [str(n), color, word if n == 1 else pluralize(word)]))
+                           for n, color, word in emoji_descs]
 
             if emoji_descs:
                 if len(emoji_descs) == 1:
@@ -1917,6 +1930,25 @@ class SimpleEvaluator:
         else:
             # Result is pure emoji with no label, describe based on input
             return input_speak
+
+    _TINT_GROUP = re.compile(r'\[on (#[0-9A-Fa-f]{6})\]\s*([^\[\s]+)\s*\[/\]')
+    _SWATCH_PLUS = re.compile(r'\[on #[0-9A-Fa-f]{6}\]  \[/\] \+ ')
+    _SPOKEN_GROUP = re.compile(r'(?:(\d+)\s+)?(?:(#[0-9A-Fa-f]{6}):)?(\S+)\s*')
+
+    @staticmethod
+    def _emoji_unit(run: str) -> str:
+        """The shortest piece a run repeats ("🦖🦖🦖" -> "🦖"); a mix is its own unit."""
+        return next(run[:k] for k in range(1, len(run) + 1) if run[:k] * (len(run) // k) == run)
+
+    def _spoken_color(self, hex_color: str, input_text: str) -> str:
+        """The kid's own words for a tint ("light mint"), else the nearest name."""
+        words = input_text.lower().split()
+        for size in (3, 2, 1):
+            for i in range(len(words) - size + 1):
+                phrase = ' '.join(words[i:i + size])
+                if self._parse_color(phrase) == [hex_color]:
+                    return phrase
+        return get_color_name_approximation(hex_color)
 
     def _emoji_to_word(self, emoji: str) -> str | None:
         """Reverse lookup: emoji character to word."""

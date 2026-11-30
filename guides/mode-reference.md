@@ -581,7 +581,7 @@ Blue + Yellow = Green
 ### Room Shortcuts
 ```
 Esc (tap): Open the Esc menu (rooms and tools)
-Esc (hold 1s): Parent Menu
+Esc (hold 3s): Parent Menu
 Esc + Space: Code line (Art, Music, Blocks)
 Tab (in Art): Toggle text/paint mode
 Tab (in Music): Notes or Letters

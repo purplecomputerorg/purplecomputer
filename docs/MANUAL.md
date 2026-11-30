@@ -52,7 +52,7 @@ The USB boots straight into Purple (live boot). Installation is optional and is 
 1. **Boot:** USB stick loads Ubuntu's signed boot chain (shim → GRUB → kernel). The GRUB menu is hidden and auto-boots "Purple Computer."
 2. **Casper:** Ubuntu's casper mounts our squashfs and overlayfs. The casper-bottom hook (`80_purple_installer`) restores dotfiles, sets debug mode, and paints the splash. It does NOT gate install.
 3. **Live system:** systemd auto-logins as `purple`, `purple-x11.service` starts X11 → Purple (a pygame window). The internal disk is never touched.
-4. **Install (optional):** A parent holds Escape for 1s to open the PIN-gated parent menu and picks "Install on this Computer." `InstallProgressScreen` shows a data-loss warning, then runs `/cdrom/purple/install.sh` (via sudo) while the live system keeps running.
+4. **Install (optional):** A parent holds Escape for 3 seconds to open the PIN-gated parent menu and picks "Install on this Computer." `InstallProgressScreen` shows a data-loss warning, then runs `/cdrom/purple/install.sh` (via sudo) while the live system keeps running.
 5. **Write:** `install.sh` detects the internal disk (excluding USB/removable devices), wipes it, and writes the pre-built Ubuntu image (`purple-os.img.zst`) directly to disk.
 6. **Bootloader:** Sets up UEFI boot entries with multi-layer fallback.
 7. **Reboot:** "Press ENTER to restart" hands off to the `purple-reboot` binary; the system boots into installed Ubuntu + Purple.
@@ -400,7 +400,7 @@ In Rufus, pick "DD Image mode" if it asks how to write the ISO.
 **Installation (started from the parent menu, 10-20 minutes):**
 
 1. USB live-boots straight into Purple (no install yet)
-2. A parent holds Escape for 1s and enters the PIN to open the parent menu
+2. A parent holds Escape for 3 seconds and enters the PIN to open the parent menu
 3. Parent picks "Install on this Computer"; `InstallProgressScreen` shows a data-loss confirmation
 4. On confirm, `install.sh` runs from `/cdrom/purple/` while the live system keeps running
 5. Installer detects the internal disk (first non-USB, non-removable disk)
@@ -729,7 +729,7 @@ Auto-login as purple → purple-x11.service → X11 → Purple
 LIVE: child plays. Internal disk untouched.
   ↓
 (Optional install, from the running app)
-Parent menu (hold Escape 1s, PIN) → "Install on this Computer"
+Parent menu (hold Escape 3s, PIN) → "Install on this Computer"
   ├─ InstallProgressScreen shows data-loss confirmation
   └─ On confirm: install.sh (from /cdrom/purple/) writes golden image to disk
   ↓

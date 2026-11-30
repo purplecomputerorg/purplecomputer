@@ -8,7 +8,7 @@ PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 TEST_HOME="$PROJECT_ROOT/.test_home"
 
 echo "Purple Computer, local test mode"
-echo "Tap Escape: room picker | Hold Escape 1s: parent menu | Hold \\ 3s: parent menu"
+echo "Tap Escape: room picker | Hold Escape 3s: parent menu | Hold \\ 3s: parent menu"
 echo
 
 if [ ! -d "$PROJECT_ROOT/.venv" ]; then

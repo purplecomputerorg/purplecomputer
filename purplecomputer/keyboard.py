@@ -7,7 +7,7 @@ Reads raw key events via EvdevReader, processes through KeyboardStateMachine.
 Features:
 - Shift strategies: sticky shift (grace period), physical shift
 - Caps lock toggle (double-tap Shift key)
-- Long-hold detection for parent menu (Escape held > 1s)
+- Long-hold detection for parent menu (Escape or backslash held 3s)
 - Space-hold for paint mode line drawing (release detection via evdev)
 - Media key volume controls (hardware mute/vol-down/vol-up)
 

@@ -168,7 +168,7 @@ Add `-snapshot` to avoid writing to the ISO or target disk (useful for repeated 
 | Check | How to verify | Expected |
 |-------|--------------|----------|
 | No GRUB install entry | Watch GRUB (debug ISO menu) | Only live boot entries; install lives inside the app |
-| Parent menu entry | Hold Escape 1s, enter PIN | "Install on this Computer" listed (or "Install (Reinsert USB)" if the payload is missing) |
+| Parent menu entry | Hold Escape 3s, enter PIN | "Install on this Computer" listed (or "Install (Reinsert USB)" if the payload is missing) |
 | Confirmation screen | Select the install entry | "Everything on this computer will be erased", with "No, go back" selected by default |
 | Cancel is safe | Press Esc or confirm "No, go back" | Returns to the menu, disk untouched |
 | Confirm installs | Select "Yes, install" | `InstallProgressScreen` runs `/cdrom/purple/install.sh`, golden image written to target disk |
@@ -319,6 +319,6 @@ Then boot a test laptop from USB and verify:
 1. No GRUB menu appears; the USB auto-boots
 2. Boot reaches Purple (full experience, not just login prompt)
 3. Internal disk is untouched (check with `lsblk` from tty2: Ctrl+Alt+F2)
-4. Parent menu (hold Escape 1s, PIN) → "Install on this Computer" shows the confirmation screen
+4. Parent menu (hold Escape 3s, PIN) → "Install on this Computer" shows the confirmation screen
 5. Backing out at the confirmation leaves the disk untouched
 6. Confirming writes the system to disk and ends at "Press ENTER to restart"

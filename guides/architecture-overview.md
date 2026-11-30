@@ -59,7 +59,7 @@ Parent plugs in USB, presses boot key
     ┌─────────────────────────────────────────────────────────┐
     │ INSTALL (optional, from inside the running app)         │
     │                                                         │
-    │ Parent menu (hold Escape 1s, PIN-gated)                 │
+    │ Parent menu (hold Escape 3s, PIN-gated)                 │
     │   → "Install on this Computer"                          │
     │     ↓                                                   │
     │ InstallProgressScreen runs /cdrom/purple/install.sh     │
@@ -104,7 +104,7 @@ Installation is wiping the internal disk, so it requires explicit consent, all i
 
 | Step | Where | What |
 |------|-------|------|
-| **Open parent menu** | Hold Escape 1s | PIN-gated, so kids can't reach it |
+| **Open parent menu** | Hold Escape 3s | PIN-gated, so kids can't reach it |
 | **Choose install** | Parent menu | "Install on this Computer" |
 | **Confirm** | Install screen | Clear data-loss warning before anything is written |
 
@@ -226,7 +226,7 @@ Internal disk contains:
 
 Install is gated entirely in the running app, not in the boot chain:
 
-1. **Parent menu is PIN-gated.** Reaching install means holding Escape for 1s and entering the PIN, so a child can't trigger it.
+1. **Parent menu is PIN-gated.** Reaching install means holding Escape for 3 seconds and entering the PIN, so a child can't trigger it.
 2. **Explicit data-loss confirmation.** `InstallProgressScreen` shows a clear warning before `install.sh` writes anything.
 3. **`install.sh` self-protects.** It detects the internal disk while excluding USB/removable devices, so it won't wipe the Purple Key itself, and refuses to proceed if no safe target disk is found.
 

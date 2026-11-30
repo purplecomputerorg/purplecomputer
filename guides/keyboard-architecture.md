@@ -42,7 +42,7 @@ Purple process:
   │           ↓
   │   KeyboardStateMachine
   │     - Tracks pressed keys with timestamps
-  │     - Detects long-press (Escape > 1s)
+  │     - Detects long-press (Escape or \ > 3s)
   │     - Handles sticky shift (tap < 300ms)
   │     - Handles double-tap (same key < 400ms)
   │     - Emits high-level actions

@@ -152,8 +152,10 @@
 // A room's real result for a line, drawn by cards/v2/room_results.py at its true size
 // Pictures center on the code line beside them; Play answers sit on it
 #let result(code, room: "play") = box(baseline: if room == "play" { 20% } else { 50% - 0.3em }, image("results/" + room + "/" + lower(code).replace(regex("[^a-z0-9]+"), "-") + ".png"))
-// Example rows that show their result: a Play line, or code in Art or Blocks
+// Example rows that show their result: a Play line (mixed shows only what it mixes into; spoken adds the speaker), or code in Art or Blocks
 #let ex(code) = (code, result(code))
+#let mixed(code) = (code, result(code))
+#let spoken(((code, shown))) = (code, [#shown #h(3pt) #icon("\u{F057E}")])
 #let art(code) = (code, result(code, room: "art"))
 #let blocks(code) = (code, result(code, room: "blocks"))
 

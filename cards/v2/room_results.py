@@ -1,12 +1,12 @@
 """The rooms' real results for the cards. Each example the .typ files name goes through the room
 itself and is drawn by its own print code, so a card always shows what Purple shows:
-ex("..."), says("...") and result("...") are Play lines; art("...") and blocks("...") are code."""
+ex("..."), mixed("..."), says("...") and result("...") are Play lines; art("...") and blocks("...") are code."""
 
 import asyncio
 import re
 from pathlib import Path
 
-EXAMPLE = re.compile(r'\b(ex|says|result|art|blocks)\("((?:[^"\\]|\\.)*)"')
+EXAMPLE = re.compile(r'\b(ex|mixed|says|result|art|blocks)\("((?:[^"\\]|\\.)*)"')
 ROOMS = ("play", "art", "blocks")
 SIZE = (2732, 1536)  # twice the default screen, so answers stay sharp in print
 EM_PT = 5.0          # one screen em on the card; theme.typ's result() trusts the PNG's dpi for this
@@ -33,18 +33,21 @@ def slug(code: str) -> str:
 
 
 def examples(typ_files) -> dict:
-    """{room: [code, ...]} across the cards."""
-    found = {room: set() for room in ROOMS}
+    """{room: [code, ...]} across the cards, and "mixed": the Play codes shown as only their mix."""
+    found = {room: set() for room in ROOMS + ("mixed",)}
     for f in typ_files:
         for m in EXAMPLE.finditer(Path(f).read_text()):
-            found[m.group(1) if m.group(1) in ROOMS else "play"].add(m.group(2))
+            kind, code = m.groups()
+            found[kind if kind in ROOMS else "play"].add(code)
+            if kind == "mixed":
+                found["mixed"].add(code)
     for codes in found.values():
         if len({slug(c) for c in codes}) != len(codes):
             raise SystemExit(f"two examples share a file name: {sorted(codes)}")
     return {room: sorted(codes) for room, codes in found.items()}
 
 
-async def _play(codes: list, out: Path) -> None:
+async def _play(codes: list, out: Path, mixed: list) -> None:
     import pygame
     from purplecomputer.harness import make_app
     from purplecomputer.rooms import play_room
@@ -62,6 +65,8 @@ async def _play(codes: list, out: Path) -> None:
         room.clear()
         room._submit_line(code, allow_speak=False)
         e = room.history[-1]
+        if code in mixed:
+            e.markup = e.markup.rsplit(" → ", 1)[-1]
         s = pygame.Surface((max(width, room._entry_width(g, e)), room._entry_height(g, e, width)))
         s.fill(INK[2])
         with g.drawing_on(s):
@@ -133,7 +138,7 @@ def _save(s, path: Path, dpi: float) -> None:
 
 
 async def _render(found: dict, out: Path) -> None:
-    for room, draw in (("play", _play), ("art", _art), ("blocks", _blocks)):
+    for room, draw in (("play", lambda c, o: _play(c, o, found["mixed"])), ("art", _art), ("blocks", _blocks)):
         (out / room).mkdir(parents=True, exist_ok=True)
         await draw(found[room], out / room)
 

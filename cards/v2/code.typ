@@ -13,7 +13,7 @@
 #gap
 #try([Numbers come alive], ex("2 + 3"), ex("2 x 3 apples"), ex("1234"), ex("2 4 6 8..."))
 #gap
-#try([Colors mix], ex("bright red + blue"), ex("2 burgundy"))
+#try([Mix them all], spoken(ex("2 light red + bright blue!")), spoken(mixed("say 3 x 2 light mint foxes")))
 #gap
 #flip[Code everywhere]
 

@@ -51,9 +51,26 @@ def paper_color(pdf: Path) -> str:
     return "#%02x%02x%02x" % fitz.open(pdf)[0].get_pixmap(clip=fitz.Rect(0, 0, 1, 1)).pixel(0, 0)
 
 
+def compile_card(name: str, pdf: Path, **inputs: str) -> None:
+    typst.compile(str(HERE / f"{name}.typ"), output=str(pdf), root=str(ROOT), font_paths=[str(FONTS), str(HERE / "fonts")],
+                  sys_inputs=inputs)
+
+
+def vistaprint(name: str) -> None:
+    """Vistaprint wants 6.12x4.12 with 0.06in bleed, and rejects our PDFs' embedded fonts, so a 300 dpi PNG."""
+    pdf = OUT / f"{name}-vistaprint.pdf"
+    compile_card(name, pdf, bleed="0.06")
+    pix = fitz.open(pdf)[0].get_pixmap(dpi=300)
+    pix.set_dpi(300, 300)
+    pix.save(OUT / f"{name}-vistaprint.png")
+    pdf.unlink()
+
+
 def build(name: str, png_dir: Path | None) -> None:
     pdf = OUT / f"{name}.pdf"
-    typst.compile(str(HERE / f"{name}.typ"), output=str(pdf), root=str(ROOT), font_paths=[str(FONTS), str(HERE / "fonts")])
+    compile_card(name, pdf)
+    if name == WELCOME:
+        vistaprint(name)
     add_bleed(pdf, OUT / f"{name}-pad.pdf", 0.0, 0.125, paper_color(pdf), "none", "#5c2d91", 0.12)
     if png_dir:
         for i, page in enumerate(fitz.open(pdf)):

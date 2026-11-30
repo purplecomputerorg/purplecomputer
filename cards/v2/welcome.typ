@@ -8,7 +8,9 @@
 #let face = "Glacial Indifference"
 // The site's light purple fill, which the slot and the background's far corner share
 #let light = rgb("#ebe2fd")
-#set page(width: 6in, height: 4in, margin: 0pt,
+// The background runs out into the bleed; everything else stays placed on the 6x4 trim
+#let bleed = float(sys.inputs.at("bleed", default: "0")) * 1in
+#set page(width: 6in + 2 * bleed, height: 4in + 2 * bleed, margin: bleed,
   fill: gradient.linear(paper, light, angle: 33.7deg))
 #set text(font: face, fill: magenta, top-edge: "cap-height", bottom-edge: "baseline")
 #set par(leading: 0pt)

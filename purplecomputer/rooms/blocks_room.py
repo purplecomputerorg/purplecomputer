@@ -79,6 +79,7 @@ KEY_SPAN = (0.85, 1.85, 0.4, 0.1, 0.4)   # cells: where each arrow's flat key st
 WALL_SPAN = (0.85, 1.05, 0.45, 0.1, 0)    # the same for the flat stop bar lying where a key would, where the edge stops the cursor: square, no tip
 LIFT_HOLD_S, LIFT_FADE_S, LIFT_SLIDE_S = 1.0, 0.4, 0.14   # the lifted floor: how long it stays after Shift moved it, fades, and slides a level
 LIFT_REACH = 2                 # cells the lifted floor reaches each way from the cursor's column
+LIFT_REST = 0.45               # the lifted floor's rim, at rest: how strong it stays after the patch fades
 FLASH_S, FLASH_ALPHA = 0.45, 60   # a wall the bubble knocks into flashes this long, this strong at first
 BUMP, BUMP_S = 0.18, 0.18          # cells the waiting block knocks toward a wall an arrow pushes it into, and for how long
 RISE, SINK = "rise", "sink"
@@ -405,12 +406,12 @@ class BlocksRoom(Room):
             self._lift_timer = None
         self.app.invalidate()
 
-    def _lifted(self) -> tuple:
-        """(how strong, at what height) the lifted floor shows: a glass floor at the height the next block
-        lands, only while it would float there, full while Shift is held and fading a moment after it moved."""
+    def _lifted(self):
+        """(how strong, at what height) the lifted floor shows, or None: a glass floor at the height the next block
+        lands, only while it would float there, full while Shift is held and fading to its rim a moment after it moved."""
         y, now = self._cursor_y(), time.monotonic()
         if y == 0 or self._ground(y) >= y or (self._x, self._z, y) in self._blocks:
-            return 0.0, y
+            return None
         since = now - self._lift[2] if self._lift else math.inf
         strength = 1.0 if self.app._keyboard_state_machine.shift_active else min(1.0, max(0.0, 1 - (since - LIFT_HOLD_S) / LIFT_FADE_S))
         if self._lift and self._lift[1] == y and since < LIFT_SLIDE_S:
@@ -1047,9 +1048,8 @@ class BlocksRoom(Room):
         cam, layer = self._cam, self._composed.get_rect()
         over = self._square(cam, vx, vz, HOVER + 0.5, round(CURSOR_REACH * cam.cell(vx, HOVER, vz)))
         whole = over.union(cam.column_rect(vx, vz))
-        strength, h = self._lifted()
-        if strength:
-            whole = whole.union(self._lift_rect(cam, vx, vz, h))
+        if lifted := self._lifted():
+            whole = whole.union(self._lift_rect(cam, vx, vz, lifted[1]))
         return whole.clip(layer), over.clip(layer)
 
     def _lift_rect(self, cam, x, z, h) -> pygame.Rect:
@@ -1068,7 +1068,7 @@ class BlocksRoom(Room):
                     tile = [cam.at(x + dx + a, h, z + dz + b) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
                     pygame.draw.polygon(layer, (*ink, round((55 if (x + dx + z + dz) % 2 else 30) * edge * strength)), tile)
             rim = [cam.at(x + a, h, z + b) for a, b in ((-r, -r), (r + 1, -r), (r + 1, r + 1), (-r, r + 1))]
-            pygame.draw.polygon(layer, (*ink, round(170 * strength)), rim, 2 * cam.zoom)
+            pygame.draw.polygon(layer, (*ink, round(170 * max(strength, LIFT_REST))), rim, 2 * cam.zoom)
         self._smooth(surf, painter, self._lift_rect(painter.cam, x, z, h), draw)
 
     def _square(self, cam, x, z, h, reach: int) -> pygame.Rect:
@@ -1087,13 +1087,13 @@ class BlocksRoom(Room):
         self._split(whole)
         cut = self._cut(vx, vz, y)
 
-        strength, lift = self._lifted()
+        lifted = self._lifted()
 
         def paint(clip, bright):
             sub.set_clip(clip)
             sub.blit(self._scene, clip, clip)
-            if strength:
-                self._lifted_floor(sub, painter, vx, vz, strength, lift)
+            if lifted:
+                self._lifted_floor(sub, painter, vx, vz, *lifted)
             self._drop_marks(sub, painter, vx, vz, y)
             sub.blit(self._front, clip, clip)
             if cut:

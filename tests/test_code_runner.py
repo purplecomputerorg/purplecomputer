@@ -554,6 +554,14 @@ class TestMusicSpeed:
         asyncio.run(runner.run(["rest restart"]))
         assert played == list("RESTART")
 
+    @pytest.mark.parametrize("word", ["pause", "rest"])
+    def test_a_quiet_word_first_is_not_fixed_to_a_keyword(self, word):
+        from purplecomputer.code_runner import MusicCodeRunner
+        played = []
+        runner = MusicCodeRunner(play_key_fn=lambda k, m: played.append(k), set_instrument_fn=lambda n: None)
+        asyncio.run(runner.run([f"{word} ab"]))
+        assert (played, runner.corrections) == (["A", "B"], [])
+
 
 class TestArtCommandsMidLine:
     def _cells(self, line):

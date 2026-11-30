@@ -11,6 +11,7 @@ import threading
 
 ID, NAME = "synth", "Synth"
 DIALS = (("sound", 3), ("bright", 5), ("long", 5), ("wobble", 4))   # (name, positions)
+NAMES = tuple(name for name, _ in DIALS)
 DEFAULT = (0, 2, 1, 0)
 KEYS = "1234"   # one per dial; the rest of the number row shows the note
 CUTOFF_HZ = (250, 700, 2000, 5500, 16000)
@@ -50,8 +51,14 @@ def setting(saved) -> tuple:
 
 def turn(dials: tuple, key: str) -> tuple:
     """A dial's key steps it round, back to the start after its last position, the way Enter steps instruments."""
-    dial = KEYS.index(key)
-    return dials[:dial] + ((dials[dial] + 1) % DIALS[dial][1],) + dials[dial + 1:]
+    return dial_to(dials, KEYS.index(key), None)
+
+
+def dial_to(dials: tuple, dial: int, place: int | None) -> tuple:
+    """The dial at `place`, counted from 1 and kept on the dial, or one step round without one."""
+    n = DIALS[dial][1]
+    value = (dials[dial] + 1) % n if place is None else min(max(place, 1), n) - 1
+    return dials[:dial] + (value,) + dials[dial + 1:]
 
 
 def _partials(shape: int, bright: int, freq: float) -> list[tuple[int, float]]:

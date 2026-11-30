@@ -28,9 +28,10 @@ from .ui import (AUTO, BACK, CODE_KEYS, DOWN, KEEP, LEFT, LOOP, RIGHT, STOP, TUR
                  keycap_size, marked_width)
 
 ROOM_KEYWORDS = {
-    'music': ['choose', 'select', 'use', 'play', 'instrument', 'fast', 'slow', 'letters', 'notes', 'music', 'repeat', 'key',
+    'music': ['choose', 'select', 'use', 'play', 'instrument', 'fast', 'slow', 'pause', 'rest', 'letters', 'notes', 'music', 'repeat', 'key',
               'names', 'sounds',
-              'marimba', 'accordion', 'ukulele', 'uke', 'glockenspiel', 'piano', 'electric'],
+              'marimba', 'accordion', 'ukulele', 'uke', 'glockenspiel', 'piano', 'electric', 'synth',
+              'sound', 'bright', 'long', 'wobble'],
     'art': ['left', 'right', 'up', 'down', 'forward', 'go', 'move', 'walk', 'step', 'turn', 'color',
             'paint', 'write', 'lift', 'brush', 'pen', 'penup', 'pendown', 'repeat', 'colors', 'wheel'],
     'blocks': ['left', 'right', 'up', 'down', 'back', 'front', 'forward', 'go', 'repeat', 'color', 'colors', 'wheel'],
@@ -86,7 +87,6 @@ GUIDE = {
         ("Notes", [("asdf", "play those keys"), ("notes ccggaag", "notes by name"), ("1234", "drums")]),
         ("Speed", [("fast asdf", "quick"), ("fast asdf slow jkl", "")]),
         ("Sound", [("choose ukulele", "or marimba, accordion, glockenspiel")]),
-        ("Quiet", [("pause", "a quiet beat"), ("asdf pause jkl", "")]),
         ("Key", [("key g", "same keys, new notes")]),
         ("Again", [("repeat 3 asdf", "three times")]),
         ("Letters", [("letters cat", "say the letters"), ("choose sounds", "a says ah"), ("music", "back to notes")]),
@@ -134,6 +134,9 @@ TOPICS = {
                                 ("fast asdf, slow jkl", "commas and ; work too")]),
         ("pause rest", "Quiet", [("asdf pause jkl", "a quiet beat"), ("asdf rest jkl", "same as pause"),
                                  ("a pause pause a", "two quiet beats"), ("slow a pause a", "a long quiet beat")]),
+        ("sound bright long wobble synth", "Synth", [("choose synth", "make your own sound"), ("sound 2 asdf", "1, 2 or 3"),
+                                                     ("bright 5", "1 to 5"), ("long 5", "rings longer, 1 to 5"),
+                                                     ("wobble 4", "1 to 4"), ("wobble", "one step more")]),
         ("key", "Key", [("key c", "where you start"), ("key g", "brighter"), ("key d", "brighter still"),
                         ("key f", "warmer"), ("key b flat", "warmer still")]),
         ("repeat", "Again", [("repeat 3 asdf", "three times"), ("repeat 2 asdf, jkl", "both, each time"), ("repeat asdf", "with no number: twice")]),

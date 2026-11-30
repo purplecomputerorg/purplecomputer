@@ -773,6 +773,7 @@ class MusicRoom(Room):
                 set_letter_sounds_fn=lambda on: setattr(self, "say_sounds", on),
                 set_key_fn=self.set_key,
                 note_key_fn=lambda letter: self._note_key(letter) if self.app._music_note_names_enabled else None,
+                set_dial_fn=self.set_dial,
             )
             await self.run_shown(runner, lines, self._current_mode())
         except asyncio.CancelledError:
@@ -955,6 +956,13 @@ class MusicRoom(Room):
     def _warm_synth(self):
         if self._synth_on():
             dial_synth.warm()
+
+    def set_dial(self, name: str, place: int | None):
+        """A Synth dial from code, which picks the Synth."""
+        self.set_instrument_by_name(dial_synth.ID)
+        self.synth = dial_synth.dial_to(self.synth, dial_synth.NAMES.index(name), place)
+        self._warm_synth()
+        self.app.invalidate()
 
     def _turn_dial(self, digit: str):
         """1 to 4 turn the Synth's dials, and the last note plays again so the change is heard."""
@@ -1374,13 +1382,15 @@ class MusicRoom(Room):
             self._draw_tape(g, pygame.Rect(xs[0], ys[4] + gap, xs[10] - xs[0], round(size * NOTE_STRIP) - gap), size)
 
     def _draw_dials(self, g, xs, ys, letter_px):
-        """The Synth's dials, each in the place of the number key that turns it, that number under it."""
+        """The Synth's dials, each in the place of the number key that turns it, that number under it, or its
+        code word while the code panel is open, where the numbers play drums."""
         h = ys[1] - ys[0]
         for dial, key in enumerate(dial_synth.KEYS):
             cx = (xs[dial] + xs[dial + 1]) // 2
             knob = _dial(round(h * 0.84), dial, self.synth[dial])
             g.surface.blit(knob, knob.get_rect(center=(cx, ys[0] + round(h * 0.37))))
-            g.draw_text(key, round(letter_px * 0.75), cx, ys[0] + round(h * 0.78), "mono-bold", P.TEXT, anchor="center")
+            label = key if self.code_panel is None else dial_synth.NAMES[dial]
+            g.draw_text(label, round(letter_px * 0.75), cx, ys[0] + round(h * 0.78), "mono-bold", P.TEXT, anchor="center")
         self._draw_wave(g, pygame.Rect(xs[4], ys[0], xs[10] - xs[4], h).inflate(-h // 5, -h // 5))
 
     def _draw_wave(self, g, rect):

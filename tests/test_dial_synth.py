@@ -85,3 +85,21 @@ def test_in_synth_1_to_4_turn_dials_off_the_song_and_the_rest_do_nothing(monkeyp
         room.restore_timeline_state({"synth": [2, 0, 4, 1]})
         assert room.synth == (2, 0, 4, 1)
     run(go())
+
+
+def test_a_dial_word_in_code_picks_the_synth_and_sets_the_dial():
+    async def go():
+        app = make_app(room="music")
+        room = app.room
+        await room.run_code(["bright 5", "sound 9", "wobble"])
+        assert room._instrument(room.instrument_index)[0] == dial_synth.ID
+        assert room.synth == (2, 4, 1, 1)   # 9 stays on the 3-place dial; no number steps once
+    run(go())
+
+
+def test_without_a_dial_setter_the_words_play_as_notes():
+    import asyncio
+    from purplecomputer.code_runner import MusicCodeRunner
+    played = []
+    asyncio.run(MusicCodeRunner(play_key_fn=lambda k, m: played.append(k)).run(["long 2"]))
+    assert played == ["L", "O", "N", "G", "2"]

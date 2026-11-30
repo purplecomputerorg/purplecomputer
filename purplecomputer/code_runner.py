@@ -244,6 +244,7 @@ class MusicCodeRunner:
         (re.compile(r'^(?:choose|instrument|select|use)\s+(.+)$', re.I), '_do_instrument'),
         (re.compile(r'^play\s+(.+)$', re.I), '_do_play'),
         (re.compile(r'^key\s+(?:of\s+)?(.+?)\s*$', re.I), '_do_key'),
+        (re.compile(r'^(sound|bright|long|wobble)\b(?:\s+(\d+))?\s*(.*?)\s*$', re.I), '_do_dial'),
     ]
 
     # Command keywords for fuzzy matching
@@ -254,7 +255,7 @@ class MusicCodeRunner:
 
     def __init__(self, play_key_fn, set_instrument_fn=None,
                  color_fn=None, flash_fn=None, set_letters_fn=None, set_key_fn=None, set_letter_sounds_fn=None,
-                 note_key_fn=None):
+                 note_key_fn=None, set_dial_fn=None):
         self.play_key = play_key_fn
         self.note_key = note_key_fn     # the key that plays a note by its name, as Shift does on the grid
         self._by_name = False
@@ -265,6 +266,7 @@ class MusicCodeRunner:
         self.set_letters = set_letters_fn
         self.set_letter_sounds = set_letter_sounds_fn
         self.set_key = set_key_fn
+        self.set_dial = set_dial_fn
         self.corrections: list[tuple[str, str]] = []
         self._original_text: str = ""
         self._fix_at: int | None = None
@@ -363,7 +365,7 @@ class MusicCodeRunner:
         # then retry the table. A keyword may correct to a speed word
         # (fast/slow), which has no table entry; stage 3 plays the fixed line.
         words = text.strip().split(None, 1)
-        if words and len(words[0]) >= 3:
+        if words and len(words[0]) >= 3 and not self._BEAT_WORD.fullmatch(words[0]):
             from .fuzzy import fuzzy_match_small
             corrected_kw = fuzzy_match_small(words[0].lower(), self._KEYWORD_VOCAB, cutoff=0.7)
             if corrected_kw and corrected_kw != words[0].lower():
@@ -502,6 +504,17 @@ class MusicCodeRunner:
         if name in names:
             self._to_music()
             self.set_key(names.index(name))
+        return True
+
+    async def _do_dial(self, m) -> bool:
+        """bright 4: a Synth dial to that place, or a step round without a number, then the rest of the line."""
+        if not self.set_dial:
+            await self._play_notes(m.group(0))
+            return True
+        self._to_music()
+        self.set_dial(m[1].lower(), int(m[2]) if m[2] else None)
+        if m[3]:
+            await self._run_rest(m[3])
         return True
 
     _BEAT_WORD = re.compile(r'\b(fast|slow|pause|rest)\b', re.I)

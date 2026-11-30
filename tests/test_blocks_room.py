@@ -122,15 +122,15 @@ def test_the_arrows_move_across_the_floor_up_away_and_down_toward():
 def test_a_tap_of_enter_lifts_the_floor_and_holding_it_puts_it_back_on_the_ground():
     async def go():
         app, room = _blocks()
-        await type_text(app, "ab")
+        await type_text(app, "abcd")
         for _ in range(2):
             await press(app, "enter")
-        assert room._cursor_y() == 4 and len(room._blocks) == 2          # a tap: the floor up a level, no block
+        assert room._hover == 2 and room._cursor_y() == 4 and len(room._blocks) == 4   # a tap: the floor up a level from the ground; the tower pokes through
         await room.handle(ControlAction(action="enter", is_down=True))
         assert room.hold_progress() is not None and room._lit_row() == "lift"
         room.enter_hold.hold._fire_hold()                                 # held long enough
         await room.handle(ControlAction(action="enter", is_down=False))
-        assert room._hover == 0 and room._cursor_y() == 2                 # back on what the column holds
+        assert room._hover == 0 and room._cursor_y() == 4                 # back on what the column holds
         await press(app, "right")
         await room.handle(ControlAction(action="enter", is_down=True))
         room.enter_hold.hold._fire_hold()
@@ -174,13 +174,15 @@ def test_a_tap_of_shift_then_up_or_down_moves_the_height():
     run(go())
 
 
-def test_shift_up_steps_onto_blocks_in_the_way_and_typing_mixes_into_them():
+def test_shift_steps_the_floor_into_blocks_and_typing_mixes_into_them():
     async def go():
         app, room = _blocks()
         room._blocks[(5, 5, 2)] = room._blocks[(5, 5, HEIGHT - 1)] = "#ff0000"
         assert room._cursor_y() == HEIGHT - 1                      # on the ground the drop lands on the highest block
-        for y in range(HEIGHT - 2, 1, -1):
-            await press(app, "down", shift_held=True)
+        await press(app, "down", shift_held=True)
+        assert room._bump[2] == -1                                 # the floor is on the ground: a knock
+        for y in (1, 2):
+            await press(app, "up", shift_held=True)
             assert room._cursor_y() == y
         await press(app, "a")
         assert len(room._blocks) == 2 and room._blocks[(5, 5, 2)] != "#ff0000"
@@ -222,7 +224,7 @@ def test_backspace_eats_down_from_the_cursor_then_steps_left():
         await type_text(app, "aaa")
         await press(app, "right")
         await type_text(app, "aa")
-        for _ in range(2):
+        for _ in range(4):
             await press(app, "up", shift_held=True)
         await type_text(app, "b")               # floating above the column
         for _ in range(3):
@@ -249,7 +251,7 @@ def test_backspace_refills_its_spot_without_moving_the_floor():
         assert (x + 1, z, 0) in room._blocks                              # nothing floats in the next column
         await press(app, "left")
         for _ in range(2):
-            await press(app, "down", shift_held=True)                     # into the tower, at 2
+            await press(app, "up", shift_held=True)                       # into the tower, at 2
         await press(app, "backspace")
         assert room._hover == 2 and (x, z, 2) not in room._blocks
         await type_text(app, "d")
@@ -342,7 +344,7 @@ def test_holding_a_letter_or_space_while_arrowing_lays_a_line():
         assert (WIDTH - 1, 6, 0) in room._blocks
         count = len(room._blocks)
         await press(app, "up", char_held="z", shift_held=True)      # Shift with Up is the height: it lays nothing
-        assert len(room._blocks) == count and room._cursor_y() == 2      # from on top of the last block
+        assert len(room._blocks) == count and room._cursor_y() == 1      # the floor a level up from the ground
     run(go())
 
 
@@ -979,7 +981,7 @@ def test_timeline_round_trip():
         assert not room.has_content() and room._hover == 0
         await press(app, "tab")
         room.restore_timeline_state(state)
-        assert len(room._blocks) == 3 and room._hover == 4 and (room._x, room._z) == (5, 5)
+        assert len(room._blocks) == 3 and room._hover == 1 and (room._x, room._z) == (5, 5)
         assert room._goal[0] == -90                  # the view is the viewer's, not the history's
     run(go())
 

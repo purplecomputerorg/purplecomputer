@@ -2,10 +2,10 @@
 Space, in the current color) drops a block of its sticker color into the
 cursor's column, on top of what is there: typing builds up. The arrows move
 the cursor across the floor, Up away from the viewer and Down toward them, and
-holding a letter while it moves lays a line. Shift with Up or Down moves its
-height without building, onto blocks too (typing there mixes into them), and
-that height stays put as the cursor moves, for building sideways.
-Enter puts the height back on the ground, like a typewriter's return. A letter
+holding a letter while it moves lays a line. Shift with Up or Down moves the
+floor a level from where it is, the cursor with it, into blocks too (typing there
+mixes into them), and that height stays put as the cursor moves, for building
+sideways. A tap of Enter lifts the floor a level; held, it goes back on the ground. A letter
 on a full tower starts the column to its right.
 On the ground a block drops onto the column's highest block, never into a gap
 under one; on a lifted floor it goes in the first free spot at or above it, so
@@ -386,17 +386,19 @@ class BlocksRoom(Room):
         self.set_brush_color(self._mix[1], brush[0])
         return True
 
-    def _step_height(self, rise: int) -> bool:
-        """One level up or down, onto a block if one is there, as far as the floor or the top."""
-        y = self._cursor_y() + rise
+    def _step_height(self, rise: int, into: bool = True) -> bool:
+        """The floor one level up or down from where it is, as far as the ground or the top. With `into` (Shift),
+        the cursor goes to that height in its column, into a block if one is there (typing then mixes into it);
+        without (Enter), the next block lands on the first free spot at or above it."""
+        y = self._hover + rise
         if not 0 <= y < HEIGHT:
             if rise > 0:
                 self.app.show_hold_nudge(f"Hold Enter to {GROUND_VERB}")
             self._knock(0, 0, rise)
             return False
-        self._lift = (self._hover or self._cursor_y(), y, time.monotonic())
+        self._lift = (self._hover, y, time.monotonic())
         self._hover = y
-        self._next = (self._x, self._z, y, True)
+        self._next = (self._x, self._z, y, True) if into else None
         self._lift_timer = self._lift_timer or self.app.timers.every(1 / 30, self._lift_tick)
         return True
 
@@ -740,7 +742,7 @@ class BlocksRoom(Room):
             self.echo.flush()
             self.enter_hold.down()
         elif not action.is_down and self.enter_hold.up():
-            self._step_height(1)
+            self._step_height(1, into=False)
         self.app.invalidate()
 
     def _to_ground(self):

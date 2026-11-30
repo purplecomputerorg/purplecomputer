@@ -48,14 +48,14 @@ Tried and dropped: **a round platter under the floor, turning a quarter at a tim
 ## The keys
 
 - **On the ground a block drops onto the column's highest block**, as something let go from the bubble would, never into a gap under a floating block; only a lifted floor puts it into a gap, where the glass floor shows it. Filling the lowest gap first made it look as if the block fell through the floating one.
-- **A tap of Enter lifts the floor a level; holding Enter puts it back on the ground** (`_enter`, `_to_ground`), with the hold ring the other rooms use. Shift with Up and Down still raises and lowers it. A tap on its own for back-to-the-ground read as one more thing to remember; one key to lift, the same key held to undo it, follows the rest of Purple (tap for the everyday, hold for the bigger move). On the ground already, a hold knocks the bubble down against it. Knocking the ceiling shows the hold nudge, "Hold Enter to put the floor back down", since mashing Enter is how kids end up there.
+- **A tap of Enter lifts the floor a level; holding Enter puts it back on the ground** (`_enter`, `_to_ground`), with the hold ring the other rooms use. Shift with Up and Down still raises and lowers it. Both step from the floor, not from where the next block lands: after building a tower, a tap puts the floor at 1, with the tower poking through, and the next letter still lands on its top. Only Shift also puts the cursor into a block at that height, so mashing Enter never mixes into a tower. A tap on its own for back-to-the-ground read as one more thing to remember; one key to lift, the same key held to undo it, follows the rest of Purple (tap for the everyday, hold for the bigger move). On the ground already, a hold knocks the bubble down against it. Knocking the ceiling shows the hold nudge, "Hold Enter to put the floor back down", since mashing Enter is how kids end up there.
 
 The aim is keys nobody has to think about. Height comes from typing, so the arrows are free for the floor.
 
 - **Letters always build up.** A block drops into the column and lands on top of what is there; the cursor stays. That is the contrast with Art, where typing runs along. Backspace takes the top block off and the next letter refills its spot, so typing and Backspace are up and down while building. It never moves the floor: the spot is kept only for that column (`_next`), so moving away goes back to the chosen height.
 - **The four arrows move the cursor across the floor**, Up away from the viewer and Down toward them: the floor runs up the screen as it goes back, so that is how it looks.
 - **A letter held while an arrow moves the cursor lays a line**, any of the four ways: a row, or a wall's first course.
-- **Shift with Up or Down** moves the cursor's height without building, onto blocks too (typing there mixes into them). That height stays put as the cursor moves, for bridges and floating blocks. The footer shows it while Shift is down.
+- **Shift with Up or Down** moves the floor a level from where it is without building, and the cursor to that height in its column, into blocks too (typing there mixes into them). That height stays put as the cursor moves, for bridges and floating blocks. The footer shows it while Shift is down.
 
 This is what 3D builders do: the plain controls move over the ground, and blocks stack.
 

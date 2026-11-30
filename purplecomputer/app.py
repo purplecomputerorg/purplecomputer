@@ -673,14 +673,15 @@ class PurpleApp:
         await self._dispatch_action(action)
         if before and before[0] > 0 and before[2] and self.hold_progress() is None and \
                 isinstance(action, ControlAction) and action.action in ("space", "enter", "tab", "backspace") and not action.is_down:
-            self._show_hold_nudge(before[2])
+            self.show_hold_nudge(before[2])
 
-    def _show_hold_nudge(self, text):
+    def show_hold_nudge(self, text):
         """A hold let go after its bar showed: say what holding on would have done."""
         if self._hold_nudge_timer:
             self._hold_nudge_timer.stop()
         self._hold_nudge = text
         self._hold_nudge_timer = self.timers.after(HOLD_NUDGE_SECONDS, self._clear_hold_nudge)
+        self.invalidate()
 
     def _clear_hold_nudge(self):
         self._hold_nudge = self._hold_nudge_timer = None

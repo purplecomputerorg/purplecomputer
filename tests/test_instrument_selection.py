@@ -262,7 +262,9 @@ class TestNotesByNameAndVoices:
         assert keys == ["A", "A"]
         delays.clear()
         self._run(["slow c, d", "e"])
-        assert delays == [0, 0, MusicCodeRunner.SPEED_NORMAL], "slow to the line's end, the next line as usual"
+        # e waits a normal gap before it too: it is slower than the zero-length slow before it
+        normal = MusicCodeRunner.SPEED_NORMAL
+        assert delays == [0, 0, normal, normal], "slow to the line's end, the next line as usual"
 
     def test_the_next_line_plays_keys_again(self):
         keys, *_ = self._run(["notes c", "c"])

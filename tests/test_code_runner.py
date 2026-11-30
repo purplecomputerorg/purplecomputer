@@ -514,6 +514,33 @@ class TestMusicKey:
         assert self._run("key g", set_key=False) == (['K', 'E', 'Y', 'G'], [])
 
 
+class TestMusicSpeed:
+    @staticmethod
+    def _gaps(lines, monkeypatch):
+        """Seconds between note starts, counted from the runner's own sleeps."""
+        from purplecomputer.code_runner import MusicCodeRunner
+        clock, starts = [0.0], []
+
+        async def fake_sleep(s):
+            clock[0] += s
+        monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+        runner = MusicCodeRunner(play_key_fn=lambda k, m: starts.append(clock[0]))
+        asyncio.run(runner.run(lines))
+        return [round(b - a, 2) for a, b in zip(starts, starts[1:])]
+
+    def test_slow_after_fast_waits_before_its_first_note(self, monkeypatch):
+        assert self._gaps(["fast abc slow abc"], monkeypatch) == [0.04, 0.04, 0.6, 0.6, 0.6]
+
+    def test_slow_on_the_next_line_waits_too(self, monkeypatch):
+        assert self._gaps(["fast abc", "slow abc"], monkeypatch) == [0.04, 0.04, 0.6, 0.6, 0.6]
+
+    def test_a_speed_word_after_notes_changes_the_speed(self, monkeypatch):
+        assert self._gaps(["abc slow abc"], monkeypatch) == [0.2, 0.2, 0.6, 0.6, 0.6]
+
+    def test_fast_after_slow_keeps_the_slow_note_long(self, monkeypatch):
+        assert self._gaps(["slow abc fast abc"], monkeypatch) == [0.6, 0.6, 0.6, 0.04, 0.04]
+
+
 class TestArtCommandsMidLine:
     def _cells(self, line):
         from purplecomputer.code_runner import ArtCodeRunner

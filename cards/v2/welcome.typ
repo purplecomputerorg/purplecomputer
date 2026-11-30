@@ -1,4 +1,4 @@
-#import "theme.typ": paper, purple, purple-dk, magenta, hair, ink-dim
+#import "theme.typ": paper, purple, purple-dk, magenta, hair
 // The welcome card on top of the box, 6x4 landscape: the Canva original, plus the fridge note.
 // Positions are measured from the Canva card (268 px/in); every dy is a cap top, since text
 // boxes run cap height to baseline here. Each line is sized to its width on the Canva card, so
@@ -68,7 +68,21 @@
   curve.move((1.86in, 3.62in)), curve.line((1.95in, 3.74in)), curve.line((2.07in, 3.64in)),
 ))
 
-#at(margin, 3.68in, t(1093 * px, fill: ink-dim)[We're a small family business. If you like Purple, please spread the word!])
+// A heart hanging at the margin, its lobes at cap height and its tip (y .92) on the baseline
+#let heart(s) = {
+  let p(x, y) = (x * s, y * s)
+  curve(fill: magenta, curve.move(p(.5, .92)),
+    curve.cubic(p(.15, .65), p(0, .45), p(0, .28)), curve.cubic(p(0, .12), p(.12, 0), p(.27, 0)),
+    curve.cubic(p(.38, 0), p(.46, .06), p(.5, .16)), curve.cubic(p(.54, .06), p(.62, 0), p(.73, 0)),
+    curve.cubic(p(.88, 0), p(1, .12), p(1, .28)), curve.cubic(p(1, .45), p(.85, .65), p(.5, .92)), curve.close(mode: "straight"))
+}
+#context {
+  let thanks = t(1093 * px, fill: magenta)[We're a small family business. If you like Purple, please spread the word!]
+  let cap = measure(thanks).height
+  let s = cap / 0.92
+  at(margin, 3.68in + 1in / 300, heart(s))
+  at(margin + s + 0.06in, 3.68in, thanks)
+}
 
 // The fridge note: the full width of the "Under this card" column, held on with a magnet like the fridge page
 #let note = 6in - margin - right-col

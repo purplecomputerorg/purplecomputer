@@ -4,16 +4,20 @@
                                       # plus all.pdf and all-pad.pdf with every card in order,
                                       # and print-sheets.pdf for FedEx Office (see print_sheets)
   python cards/v2/build.py rooms      # just one card
-  python cards/v2/build.py welcome    # the landscape welcome card -> cards/v2/out/welcome.pdf
+  python cards/v2/build.py welcome    # the landscape welcome card -> cards/v2/out/welcome.pdf,
+                                      # plus welcome-vistaprint.pdf (outlined text, 0.06in bleed)
   python cards/v2/build.py --png      # also write PNG previews to /tmp/screenshots
 
-Needs the `typst`, `qrcode` and `pymupdf` pip packages. Fonts come from the app's own
+Needs the `typst`, `qrcode` and `pymupdf` pip packages, and Inkscape for the Vistaprint PDF. Fonts come from the app's own
 font folder (Figtree, IBM Plex Mono) plus Sora in cards/v2/fonts, the landing site's headline font, and Glacial Indifference
 for the welcome card, standing in for the Canva original's Nourd.
 Room results on the cards (ex("..."), art("..."), blocks("...") in a .typ) are drawn by the app itself, see room_results.py.
 """
 
 import argparse
+import base64
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -51,19 +55,41 @@ def paper_color(pdf: Path) -> str:
     return "#%02x%02x%02x" % fitz.open(pdf)[0].get_pixmap(clip=fitz.Rect(0, 0, 1, 1)).pixel(0, 0)
 
 
-def compile_card(name: str, pdf: Path, **inputs: str) -> None:
-    typst.compile(str(HERE / f"{name}.typ"), output=str(pdf), root=str(ROOT), font_paths=[str(FONTS), str(HERE / "fonts")],
-                  sys_inputs=inputs)
+def compile_card(name: str, out: Path, **inputs: str) -> None:
+    typst.compile(str(HERE / f"{name}.typ"), output=str(out), format=out.suffix[1:], root=str(ROOT),
+                  font_paths=[str(FONTS), str(HERE / "fonts")], sys_inputs=inputs)
+
+
+def inline_svg_images(svg: str) -> str:
+    """Nested SVG images as plain vector groups; Inkscape would rasterize them."""
+    def inline(m: re.Match) -> str:
+        attrs = dict(re.findall(r'([\w:-]+)="([^"]*)"', m.group(0)))
+        inner = re.sub(r"<!--.*?-->", "", base64.b64decode(attrs["xlink:href"].split(",", 1)[1]).decode(), flags=re.S).strip()
+        root = re.match(r"<svg\b[^>]*>", inner).group(0)
+        view_box = re.search(r'viewBox="([^"]*)"', root).group(1)
+        return (f'<g transform="{attrs.get("transform", "")}"><svg width="{attrs["width"]}" height="{attrs["height"]}" '
+                f'viewBox="{view_box}" preserveAspectRatio="none" overflow="visible">{inner[len(root):inner.rindex("</svg>")]}</svg></g>')
+    return re.sub(r'<image\b[^>]*xlink:href="data:image/svg\+xml;base64,[^"]*"[^>]*/>', inline, svg)
+
+
+def expand_gradient_refs(svg: str) -> str:
+    """Typst's gradients are href stubs pointing at a shared one; Inkscape draws those flat."""
+    full = {m.group(2): m.group(0) for m in re.finditer(r'<(linear|radial)Gradient\b[^>]*\bid="([^"]+)"[^>]*[^/]>.*?</\1Gradient>', svg, re.S)}
+    def expand(m: re.Match) -> str:
+        transform, gid, ref = m.groups()
+        return full[ref].replace(f'id="{ref}"', f'id="{gid}" gradientTransform="{transform}"', 1).replace(' fr="0"', "")
+    return re.sub(r'<(?:linear|radial)Gradient gradientTransform="([^"]*)" id="([^"]+)" href="#([^"]+)"[^>]*/>', expand, svg)
 
 
 def vistaprint(name: str) -> None:
-    """Vistaprint wants 6.12x4.12 with 0.06in bleed, and rejects our PDFs' embedded fonts, so a 300 dpi PNG."""
-    pdf = OUT / f"{name}-vistaprint.pdf"
-    compile_card(name, pdf, bleed="0.06")
-    pix = fitz.open(pdf)[0].get_pixmap(dpi=300)
-    pix.set_dpi(300, 300)
-    pix.save(OUT / f"{name}-vistaprint.png")
-    pdf.unlink()
+    """Vistaprint wants 6.12x4.12 with 0.06in bleed and rejects our embedded fonts, so every letter becomes an outline:
+    Typst's SVG draws text as shapes, and Inkscape turns that into a font-free vector PDF."""
+    svg = OUT / f"{name}-vistaprint.svg"
+    compile_card(name, svg, bleed="0.06")
+    svg.write_text(expand_gradient_refs(inline_svg_images(svg.read_text())))
+    subprocess.run(["inkscape", str(svg), "--export-type=pdf", f"--export-filename={OUT / f'{name}-vistaprint.pdf'}"],
+                   check=True, stderr=subprocess.DEVNULL)
+    svg.unlink()
 
 
 def build(name: str, png_dir: Path | None) -> None:

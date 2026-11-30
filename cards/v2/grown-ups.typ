@@ -30,8 +30,13 @@ Connect a printer with a USB-B cable. Most printers have the port, even wireless
 #pagebreak()
 
 // ── Back: Purple Studio ──
-#header(title: [Purple Studio], qr: "studio-qr.svg", note: text(size: 9pt, weight: "semibold", fill: purple-dk)[Make Purple your own.])
+#header(title: [Purple Studio], qr: "studio-qr.svg", qr-label: "Studio", note: stack(spacing: 11pt,
+  text(size: 9pt, weight: "semibold", fill: purple-dk)[Make Purple your own.],
+  // Pulled left by its inset so the URL's text lines up with "Make"
+  move(dx: -8pt, box(fill: purple.lighten(93%), stroke: 0.6pt + purple.lighten(70%), radius: 99pt, inset: (x: 8pt, y: 5pt),
+    text(size: 10.5pt, weight: "bold", fill: purple, top-edge: "cap-height", bottom-edge: "baseline")[studio.purplecomputer.org]))))
 
+#gap
 #intro[Studio is a website for adding your family's own pictures, words, sounds and whole new rooms to Purple.]
 #gap
 
@@ -43,7 +48,7 @@ Connect a printer with a USB-B cable. Most printers have the port, even wireless
 ]
 #section[How it works][
   #panel[
-    #steps(spacing: 9pt, valign: top,
+    #steps(spacing: 7pt, valign: top,
       [Personalize and build at #text(fill: purple)[studio.purplecomputer.org]],
       [Download your unique Purple Pack from Studio],
       [Plug in your Purple Key (or any USB drive) and drag your Purple Pack onto it
@@ -54,7 +59,7 @@ Connect a printer with a USB-B cable. Most printers have the port, even wireless
 
 #gap
 #section[Use Purple Studio to make:][
-  #tiles(pad: 7pt,
+  #tiles(pad: 6pt,
     ([Pictures.], [Upload a photo for them to paint in *Art*.], studio-icon("1f5bc")),
     ([Words.], [Add your family's names and silly phrases.], studio-icon("1f5e8")),
     ([Letters.], [Audio from Grandma when they press "G".], sticker("G", "#E2C63A")),

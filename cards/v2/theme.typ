@@ -91,7 +91,7 @@
 }
 
 // Fronts leave the title out to use the card's name; a titled header is a back, with a softer dot
-#let header(title: none, front: auto, qr: "help-qr.svg", note: [Videos and help: #text(fill: purple)[purplecomputer.org/help]]) = context {
+#let header(title: none, front: auto, qr: "help-qr.svg", qr-label: none, note: [Videos and help: #text(fill: purple)[purplecomputer.org/help]]) = context {
   let n = card-n.get()
   let front = if front == auto { title == none } else { front }
   grid(
@@ -106,7 +106,8 @@
       ..if note != none { (v(8pt), text(size: 7.2pt, fill: ink-dim, note)) },
     ),
     if qr != none {
-      box(inset: 4pt, radius: 6pt, fill: white, stroke: 0.6pt + hair, image(qr, width: 0.5in))
+      box(inset: 4pt, radius: 6pt, fill: white, stroke: 0.6pt + hair, stack(spacing: 3pt, image(qr, width: 0.5in),
+        ..if qr-label != none { (align(center, text(weight: "bold", size: 5.6pt, fill: purple-dk, tracking: 0.14em, upper(qr-label))),) }))
     },
   )
   v(5pt)

@@ -1,6 +1,6 @@
 # Time Travel history: day files
 
-Status: Active (design settled December 2026, not built yet)
+Status: Active (built December 2026; the VM scenarios wait for an image built with it, see As built)
 
 ## Problem
 
@@ -66,18 +66,44 @@ Never touched: a room's newest file (it is the room's current state, even if mon
 
 **Migration.** For each kid's folder, split each old `timeline/<room>.jsonl` into day files by `t` (unstamped steps go in the first file), built in a temp folder and renamed into place, then delete the old file. An interrupted migration runs again from the old file. Tidy compresses the result.
 
-**Warning on a known downgrade.** The update screens already compare the Key's build with the laptop's (`old_install.key_is_newer`, from `/etc/purple-version`). When both build dates parse and the Key's is strictly earlier, the screen says so and adds that work made with the newer Purple might not show up afterwards. When the versions do not say for sure (missing file, no date, same day), nothing extra is shown. This helps from this build on: Keys made before it cannot warn about day files. Draft wording, to settle before it ships: "This Key has an older version of Purple. Some things made with the newer one might not show up after updating."
+**Warning on a known downgrade.** The update screens already compare the Key's build with the laptop's (`old_install.key_is_newer`, from `/etc/purple-version`). When both build dates parse and the Key's is strictly earlier, the screen says so and adds that work made with the newer Purple might not show up afterwards. When the versions do not say for sure (missing file, no date, same day), nothing extra is shown. This helps from this build on: Keys made before it cannot warn about day files. Wording as first drafted (the shipped line is `old_install.OLDER_KEY`): "This Key has an older version of Purple. Some things made with the newer one might not show up after updating."
 
 ## Decisions (December 2026)
 
 - Thinning is dropped; finished days are compressed.
 - Old days keep every step, so a tap in an old day moves one recorded step.
-- The Key budget is 4 MB, lowered if the slowed-USB VM run shows a stall.
+- The Key budget is 4 MB, lowered if the `key-fill` VM scenario (a slowed Key) shows a stall.
 - The move to day files is one way; a known downgrade gets the warning above.
 
-## Build order
+## As built
 
-One pass builds the code, every test below, `scripts/bench-history.py` and `scripts/test-history-vm.sh`. The VM script needs an image that contains the change, so it is written in that pass and run after the next image build. Until then the VM scenarios count as not run.
+Code: `purplecomputer/timeline.py` (storage, tidy, migration), `app.py` (Time Travel across days, the hold), `panels.py` (the bar), `old_install.py` (the downgrade line). Where the build differs from the design below, this section wins:
+
+- **The bar's widths** come from file names alone: a stretch's weight is `1 + log2(files in it)`, doubled for today, so drawing it reads no older file.
+- **The hold's rest** shortens per jump, not per second held: `SCRUB_REST_S * SCRUB_REST_SHRINK ** jumps`, never under `SCRUB_REST_MIN_S`.
+- **After a torn or failed append** the next step is written as a full snapshot, so nothing later depends on the lost line.
+- **Migration, two more cases.** An old file with nothing usable is renamed `<room>.jsonl.unread` and left alone. If a room already has day files and an old single file turns up again with a different latest state (an older Purple ran on this laptop and wrote it), its days are added after the existing ones; with the same latest state it is just removed.
+- **The downgrade line** also compares plain numbered versions (`v2.0.1371`), since current builds carry no date. A dated version next to a numbered one says nothing.
+- **Tidy's thread did not need a lower priority.** Frames while it compresses measured the same as frames alone, on one CPU and under a 25% CPU quota (table below).
+
+Tests: `tests/test_timeline.py`, `tests/test_timeline_tidy.py`, `tests/test_history_speed.py`, and the update cases in `tests/test_old_install.py` and `tests/test_install_keep.py`.
+
+Measured with `just python scripts/bench_history.py` on the dev server (a slow laptop is several times slower; run it there too):
+
+| What | Time |
+|---|---|
+| Open a room, newest day 1 MB / 10 MB | 2 ms / 14 ms |
+| Open a room with 90 older days | 2 ms |
+| Show one step of a 10 MB day, typical / slowest | 0.9 ms / 7 ms |
+| First reach into a compressed 1 MB / 10 MB day | 4 ms / 26 ms |
+| Compress a 1 MB / 10 MB day | 25 ms / 255 ms |
+| Tidy 90 finished 1 MB days; tidy with nothing to do | 2.2 s in the background; 2 ms |
+| Migrate a 2 MB single-file history | 29 ms |
+| Pack a Key at its budget plus a 10 MB day in play | 0.43 s, 5.8 MB of a 33.6 MB slot |
+| Hold back through 90 days | 91 stops, slowest 34 ms |
+| A frame alone / while tidy compresses, 99th percentile | 4.0 ms / 4.0 ms (one CPU: 4.0 / 4.3; 25% of one CPU: 4.2 / 4.6) |
+
+In a VM (`just history-vm`, which is `scripts/history_vm.py`): the script's laptops, installs, power cuts, Key saves and Key pulls were run against the image built before this change, to prove the script itself. `run-size` does not depend on the change and passed: `/run` is 10% of RAM on both images at 2 GB, 1 GB and 768 MB. The other seven scenarios need an image built with day files and have not been run.
 
 ## Why these budgets
 
@@ -269,7 +295,7 @@ All of this runs headless in `tests/` with `tmp_path` and a patched clock (`time
 
 Two layers, both automated:
 
-**`scripts/bench-history.py`** (`just python scripts/bench-history.py`, with `--json` to save a run and `--compare old.json` to show what moved). It generates the three play patterns from the Measured table through the real code, in a temp folder, and prints one table:
+**`scripts/bench_history.py`** (`just python scripts/bench_history.py`, with `--json` to save a run and `--compare old.json` to show what moved). It generates the three play patterns from the Measured table through the real code, in a temp folder, and prints one table:
 
 - Size per hour, compressed size, and compression ratio for each pattern, so the budgets can be re-derived whenever the step format changes.
 - Opening a room whose newest file is 1 MB and 10 MB.
@@ -285,20 +311,20 @@ Two layers, both automated:
 
 **`tests/test_history_speed.py`** runs the same functions on smaller data with generous limits, so it fails only on a real regression: room open does not grow with file count, opening parses only from the last snapshot, a frame during tidy stays under a set limit on one CPU, tidy with nothing to do reads no file contents.
 
-If the one-CPU frame test shows tidy stealing frames, tidy's thread drops its priority (`os.setpriority` on its own thread id) and yields between files; the test then stays as the guard.
+The one-CPU frame test showed tidy taking no frames, so its thread runs at normal priority; the test stays as the guard.
 
 ### In a VM, before shipping
 
-One script, `scripts/test-history-vm.sh`, that boots the built images under QEMU with KVM and runs every scenario below without hands, built on `scripts/vm.sh` and the headless recipe (debug shell, `sendkey`, screendumps). It prints pass or fail per scenario and runs again after any later change. It needs an image built with this change. These depend on RAM size, the clock and the order of events, not on the laptop itself:
+One script, `scripts/history_vm.py` (`just history-vm`, `--list` names the scenarios), boots the built image under QEMU with KVM and runs every scenario below without hands. Each laptop starts from the ISO's own kernel with a root shell on the serial port (`systemd.debug_shell=ttyS0`); an installed disk gets the same shell from a unit the script adds to that test disk. It prints pass or fail per check and runs again after any later change. These depend on RAM size, the clock and the order of events, not on the laptop itself:
 
-- `df -h /run` with 2 GB, 1 GB and 700 MB of RAM, on the 64-bit and the 32-bit image, to confirm the 10% figure behind the budgets.
-- Reinstall with "keep" at each of those RAM sizes, with history at the installed budget plus a pile of saves: the work arrives on the new install.
-- Power cut: kill the QEMU process mid-stroke, many times, at random moments. The room opens and Time Travel reaches back past the cut.
-- Key pulled mid-save: `device_del` the USB drive during a write. The next boot restores the last good copy.
-- Dead clock battery: boot with `-rtc base=2015-01-01`, play, boot with the real date, play, boot with 2015 again. Order holds and nothing recent is trimmed.
-- A Key filled to its budget over several boots: compresses, then deletes the oldest days, and never reports full from history alone.
-- A slow-machine run: one virtual CPU, a CPU quota on the QEMU process and a throughput limit on the disk and the USB drive. Start Purple with several finished 10 MB days waiting to be compressed and time startup to first frame, the first room open and the first strokes; then time a Key save at the Key budget. Good for catching a stall, not for exact timings.
-- `scripts/bench-history.py` run inside the guest, on both the 64-bit and the 32-bit image, so the numbers come from the shipped Python and libraries.
+- `run-size`: `/run` with 2 GB, 1 GB and 768 MB of RAM (the least a 32-bit laptop live boots with), on the 64-bit and the 32-bit image, to confirm the 10% figure behind the budgets.
+- `reinstall-keep`: update with "keep" on the least RAM, both images, with history at the installed budget plus 10 MB of saves: every file arrives on the new install byte for byte.
+- `power-cut`: the QEMU process killed mid-stroke, `--rounds` times, at random moments. Art opens each time and its history reads back to the first step.
+- `key-pull`: `device_del` on the Key during a save. The next boot restores the last whole copy.
+- `dead-clock`: boot with `-rtc base=2015-01-01`, play, boot with the real date, play, boot with the old date again. Order holds and nothing recent is trimmed. (systemd refuses dates before its own build, so the "old" boots land a few weeks back, which is still out of order.)
+- `key-fill`: a Key holding three times its budget on a slowed port: the next start trims the oldest days, the save fits, and its time is printed.
+- `slow-start`: one virtual CPU under a 30% quota and a 4 MB/s disk, with four 10 MB days waiting to be compressed: time to Purple's first frame against the same laptop with nothing to tidy. Good for catching a stall, not for exact timings.
+- `bench-guest`: `scripts/bench_history.py` inside the guest, on both images, so the numbers come from the shipped Python and libraries.
 
 ### Only on real hardware
 
@@ -313,4 +339,3 @@ One script, `scripts/test-history-vm.sh`, that boots the built images under QEMU
 - Speed on a real 32-bit Atom is not measured; the factors under Measured are estimates.
 - Keys made before this build cannot warn about a downgrade. Reinstalling one of them over this build with "keep" would show rooms as empty (the files stay on disk, unread).
 - Saves are never trimmed and share the Key's 32 MB slot with history, so a Key with very many saves can still report "The USB is full", as now.
-- `guides/updating-purple.md` and the `timeline.py` docstring need updating when this lands.

@@ -15,7 +15,7 @@ At startup a live boot runs `install.sh --probe` in the background (`purplecompu
 | Probe prints | State | Means |
 |---|---|---|
 | nothing | `None` | No Purple (no `PURPLE_ROOT` label), or no internal disk |
-| `[PURPLE-FOUND] name` | `found` | Purple with the kid's work: any `saves/*.json` or `timeline/*.jsonl`, any kid's |
+| `[PURPLE-FOUND] name` | `found` | Purple with the kid's work: any `saves/*.json` or Time Travel history (`timeline/**/*.jsonl`, compressed days too), any kid's |
 | `[PURPLE-EMPTY] name` | `empty` | Purple with only settings. Every v1 install, since v1 had no saves or Time Travel |
 | `[PURPLE-FOUND-UNREADABLE]` | `unreadable` | A `PURPLE_ROOT` partition that couldn't be mounted or copied in full |
 
@@ -30,7 +30,7 @@ At startup a live boot runs `install.sh --probe` in the background (`purplecompu
 | `empty` | "This Key can update the Purple on this laptop." | Update / **Just play for now** | Update Purple on this Computer | Update / No, go back |
 | `unreadable` | same as `None` | none | Install on this Computer | Install anyway / No, go back, with "Installing will erase it." |
 
-Bold is the default. If the Key has a parent PIN, the pop-up asks for it before installing. Every Update screen opens with "This Key has a new version of Purple." It says "different" only when the versions show the Key isn't newer (`old_install.key_is_newer`): the same build, or an earlier build date. A v1 laptop, an unknown format or a missing version file counts as new.
+Bold is the default. If the Key has a parent PIN, the pop-up asks for it before installing. Every Update screen opens with "This Key has a new version of Purple." It says "different" only when the versions show the Key isn't newer (`old_install.key_is_newer`): the same build, or an earlier build date. A v1 laptop, an unknown format or a missing version file counts as new. When the versions show for sure that the Key is older (`old_install.key_is_older`: both dated or both numbered, and the Key's the lower), the line becomes "This Key has an older version of Purple. It might not show some of your kid's newer work." The files are kept either way; an older Purple may not know how to read them (Time Travel moved to a folder of day files per room in December 2026, `purplecomputer/timeline.py`).
 
 "Update and start fresh" asks again: "This erases everything your kid saved on this laptop."
 

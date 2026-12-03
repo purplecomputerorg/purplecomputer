@@ -391,6 +391,11 @@ e2e-ai-sweep *args: studio-bundle
 e2e-vm *args:
     @PYTHONPATH={{justfile_directory()}} {{venv}}/bin/python3 scripts/e2e_vm.py "$@"
 
+# Time Travel history on the newest built image in QEMU: /run size by RAM, update keeping work, power cuts, Key pulls, a dead clock (--list names the scenarios; needs KVM)
+[positional-arguments]
+history-vm *args:
+    @PYTHONPATH={{justfile_directory()}} {{venv}}/bin/python3 scripts/history_vm.py "$@"
+
 # This checkout's room library and rooms on the Purple a release shipped, so Studio never breaks rooms on Keys already out there
 room-compat ref="release/2.x":
     scripts/room_compat.sh {{ref}}

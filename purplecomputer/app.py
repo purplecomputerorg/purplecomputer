@@ -37,7 +37,7 @@ from .keyboard import (
     detect_keyboard_mode,
 )
 from .palette import ASDF_ROW, QWERTY_ROW, ZXCV_ROW, get_key_color
-from .timeline import RoomTimeline
+from .timeline import HISTORY_BUDGET, KEY_HISTORY_BUDGET, RoomTimeline, tidy_in_background
 from .audio import VOLUME_TOP, adjacent_volume, effective_volume, snap_volume, volume_badge, volume_step
 from .color_recipe import draw_color_cap
 from .ui import (CANCELLED, DOWN, LEFT, RIGHT, UP, HOLD_BAR_EM, HOLD_NUDGE_SECONDS, KID_MATH_REMAP, Overlay, Timers, Toast, draw_arrow_chip, draw_hold_bar,
@@ -61,7 +61,6 @@ STATUS_STRIP_VH = 12          # air below the frame: keyboard note, room tabs, c
 STATUS_TEXT_VH = 4.5          # the status strip hugs the bottom edge
 TIMELINE_DEBOUNCE_S = 0.5     # a Time Travel step once play pauses this long,
 TIMELINE_MAX_WAIT_S = 2.0     # or this often through steady play
-TIMELINE_FINE_FOR_S = 5 * 60  # steps stay that fine this long, then thin to one per pause
 LEGEND_KEY_VH = 1.3           # key size on the sticker keyboard in the bottom-left corner
 LEGEND_POP_VH = 1.67          # letter size on the last key pressed, which pops out to fit it
 LEGEND_POP_S = 2.0            # a popped key that isn't the loaded color drops back after this
@@ -164,7 +163,7 @@ class PurpleApp:
         self._idle_timer = self._audio_idle_timer = None
         self._demo_player = self._demo_task = None
         self._code_task = None
-        self._timelines = {r: RoomTimeline(r, fine_for_s=TIMELINE_FINE_FOR_S) for r in ROOM_NAMES}
+        self._timelines = {r: RoomTimeline(r) for r in ROOM_NAMES}
         self._code_lines = {r: [] for r in ROOM_NAMES}
         from .key_save import KeySave
         self.key_save = KeySave(self)
@@ -252,6 +251,7 @@ class PurpleApp:
         if is_live_boot():
             from . import old_install
             old_install.start()
+        self._tidy_history()
         if os.environ.get("PURPLE_DEV_MODE") != "1" and is_live_boot():
             from .rooms.sleep_screen import LiveBootSplash
             self.push(LiveBootSplash(self))
@@ -1153,6 +1153,12 @@ class PurpleApp:
         self.invalidate()
 
     # ------------------------------------------------------------------ timeline / time travel
+    def _tidy_history(self):
+        """Compress finished days and drop the oldest past the budget, behind play (timeline.tidy)."""
+        if os.environ.get("PURPLE_DEV_MODE") != "1":
+            tidy_in_background(KEY_HISTORY_BUDGET if is_live_boot() else HISTORY_BUDGET,
+                               lambda changed: changed and self.call_from_thread(self.key_save.changed))
+
     def timeline_restore(self, room: str):
         if room in self._timeline_restored:
             return
@@ -1166,16 +1172,19 @@ class PurpleApp:
         except Exception:
             pass
 
-    def timeline_capture_now(self, room: str):
+    def timeline_capture_now(self, room: str) -> bool:
+        """True when what's in the room became a new step."""
         self._timeline_pending.pop(room, None)
         self._check_still_saved(room)
         if self._time_travel is not None:
-            return
+            return False
         try:
             if self._timelines[room].record(self.room_state(room)):
                 self.key_save.changed()
+                return True
         except Exception:
             pass
+        return False
 
     def _timeline_touch(self):
         if self._time_travel is not None:
@@ -1261,13 +1270,10 @@ class PurpleApp:
     def _replace_room(self, room: str, change):
         """Make a change that replaces the room in one go. If it changed anything, the step
         it replaced becomes a Time Travel landmark, so a held arrow rests on what was there."""
-        tl = self._timelines[room]
         self.timeline_capture_now(room)
-        before = len(tl)
         change()
-        self.timeline_capture_now(room)
-        if len(tl) > before:
-            tl.mark(JUMP_TAG)
+        if self.timeline_capture_now(room):
+            self._timelines[room].mark(JUMP_TAG)
 
     def open_save(self, save):
         """Load a save into its room as a new Time Travel step, so what was there stays one step back."""
@@ -1289,20 +1295,27 @@ class PurpleApp:
         self._timeline_flush()
         self.timeline_capture_now(room)
         tl = self._timelines[room]
-        tl.coarsen()
         if len(tl) == 0:
             return
         from . import saves
-        from .panels import TimeTravelBar, landmarks, sessions
-        kept = {s.digest for s in saves.list_saves(room)}
-        tags = tl.tags()
-        saved = [i for i, t in enumerate(tags) if kept.intersection(t)]
-        jumped = [i - 1 for i, t in enumerate(tags) if i and JUMP_TAG in t]
-        runs = sessions(tl.times(), time.time())
-        self._time_travel = {"room": room, "index": len(tl) - 1, "saved": saved, "sessions": runs,
-                             "landmarks": landmarks(runs, saved + jumped), "hold": None}
+        from .panels import TimeTravelBar
+        self._time_travel = {"room": room, "kept": {s.digest for s in saves.list_saves(room)}, "hold": None}
+        self._view(tl, len(tl) - 1)
         self.set_panel(TimeTravelBar(self))
         self.invalidate()
+
+    def _view(self, day, index: int):
+        """Put `day` (the room's newest, or an older day's file) on show at step `index`."""
+        from .panels import landmarks, sessions
+        tt = self._time_travel
+        tags = day.tags()
+        saved = [i for i, t in enumerate(tags) if tt["kept"].intersection(t)]
+        jumped = [i - 1 for i, t in enumerate(tags) if i and JUMP_TAG in t]
+        runs = sessions(day.times(), time.time())
+        before, after = self._timelines[tt["room"]].days_around(day)
+        # an older day ends on the picture this one starts from, so only the oldest day's start is a landmark
+        tt.update(day=day, index=index, saved=saved, sessions=runs, before=before, after=after,
+                  landmarks=landmarks(runs, saved + jumped, start=not before))
 
     def _end_time_travel(self):
         self._stop_scrub()
@@ -1312,7 +1325,7 @@ class PurpleApp:
     def _cancel_time_travel(self):
         tt = self._time_travel
         tl = self._timelines[tt["room"]]
-        if tt["index"] != len(tl) - 1:
+        if tt["day"] is not tl or tt["index"] != len(tl) - 1:
             try:
                 self.apply_room_state(tt["room"], tl.tip())
             except Exception:
@@ -1323,11 +1336,18 @@ class PurpleApp:
         self._replace_room(self._time_travel["room"], self._end_time_travel)
 
     def _show_step(self, index: int):
+        """Show step `index` of the day on show. Past either end is the next day that way, if there is one."""
         tt = self._time_travel
-        tl = self._timelines[tt["room"]]
-        tt["index"] = index = min(max(index, 0), len(tl) - 1)
+        day = tt["day"]
+        if not 0 <= index < len(day):
+            back = index < 0
+            other = self._timelines[tt["room"]].beside(day, -1 if back else 1)
+            if other is not None:
+                day, index = other, len(other) - 1 if back else 0
+                self._view(day, index)
+        tt["index"] = index = min(max(index, 0), len(day) - 1)
         try:
-            self.apply_room_state(tt["room"], tl.state_at(index))
+            self.apply_room_state(tt["room"], day.state_at(index))
         except Exception:
             pass
         self.invalidate()
@@ -1336,13 +1356,13 @@ class PurpleApp:
         self._show_step(self._time_travel["index"] + delta)
 
     def _press_time_travel(self, direction: str):
-        """A tap moves one step. Held on, it rewinds (or fast-forwards) from slow to fast,
-        resting on each landmark, until the arrow comes up."""
+        """A tap moves one step. Held on, it rewinds (or fast-forwards) from slow to fast as far as the
+        first landmark, then goes from landmark to landmark until the arrow comes up."""
         from .panels import SCRUB_HOLD_S
         self._stop_scrub()
         self._step_time_travel(-1 if direction == "left" else 1)
         now = time.monotonic()
-        self._time_travel["hold"] = {"direction": direction, "since": now + SCRUB_HOLD_S, "wait": now + SCRUB_HOLD_S,
+        self._time_travel["hold"] = {"direction": direction, "since": now + SCRUB_HOLD_S, "wait": now + SCRUB_HOLD_S, "jumps": 0,
                                      "last": now, "carry": 0.0, "timer": self.timers.every(SCRUB_TICK_S, self._scrub_tick)}
 
     def _stop_scrub(self):
@@ -1352,7 +1372,7 @@ class PurpleApp:
             tt["hold"] = None
 
     def _scrub_tick(self):
-        from .panels import SCRUB_REST_S, scrub_rate
+        from .panels import SCRUB_REST_MIN_S, SCRUB_REST_S, SCRUB_REST_SHRINK
         tt, now = self._time_travel, time.monotonic()
         hold = tt["hold"]
         if hold["direction"] not in self._keyboard_state_machine.all_held_arrows():
@@ -1360,21 +1380,54 @@ class PurpleApp:
         dt, hold["last"] = now - hold["last"], now
         if now < hold["wait"]:
             return
-        index, delta = tt["index"], -1 if hold["direction"] == "left" else 1
+        delta = -1 if hold["direction"] == "left" else 1
+        if hold["jumps"]:
+            self._to_landmark(delta)
+        elif not self._scrub_steps(delta, now - hold["since"], dt):
+            return
+        hold["wait"] = now + max(SCRUB_REST_MIN_S, SCRUB_REST_S * SCRUB_REST_SHRINK ** hold["jumps"])
+        hold["jumps"] += 1
+        hold["carry"] = 0.0
+
+    def _scrub_steps(self, delta: int, held_s: float, dt: float) -> bool:
+        """Step through the day on show at the hold's speed. True once that reaches a landmark."""
+        from .panels import scrub_rate
+        tt = self._time_travel
+        hold, index, day = tt["hold"], tt["index"], tt["day"]
         begin, end, _ = next(run for run in tt["sessions"] if run[0] <= index < run[1])
-        hold["carry"] += scrub_rate(now - hold["since"], end - begin) * dt
+        hold["carry"] += scrub_rate(held_s, end - begin) * dt
         target, hold["carry"] = index + delta * int(hold["carry"]), hold["carry"] % 1
         rests = [m for m in tt["landmarks"] if 0 < (m - index) * delta <= (target - index) * delta]
         if rests:
             target = min(rests, key=lambda m: abs(m - index))
-            hold["wait"], hold["carry"] = now + SCRUB_REST_S, 0.0
         if target != index:
             self._show_step(target)
+        return bool(rests) or (delta < 0 and tt["day"] is not day)    # how an older day ended is a landmark too
+
+    def _to_landmark(self, delta: int):
+        tt = self._time_travel
+        index, day = tt["index"], tt["day"]
+        ahead = [m for m in tt["landmarks"] if (m - index) * delta > 0]
+        if ahead:
+            return self._show_step(min(ahead, key=lambda m: abs(m - index)))
+        self._show_step(-1 if delta < 0 else len(day))
+        if delta > 0 and tt["day"] is not day:
+            self._show_step(tt["landmarks"][0])
 
     def time_travel_position(self):
-        """The step on show, when each step was taken, and which steps were saved."""
+        """The step on show, when each step of its day was taken, and which of them were saved."""
         tt = self._time_travel
-        return (tt["index"], self._timelines[tt["room"]].times(), tt["saved"]) if tt else (0, [], [])
+        return (tt["index"], tt["day"].times(), tt["saved"]) if tt else (0, [], [])
+
+    def time_travel_track(self):
+        """The bar's stretches (panels.track), and whether there is anything further back or further on."""
+        from .panels import track
+        tt = self._time_travel
+        if not tt:
+            return [], False, False
+        day, index = tt["day"], tt["index"]
+        runs = track(day.times(), index, tt["saved"], time.time(), day.day(), tt["before"], tt["after"])
+        return runs, index > 0 or bool(tt["before"]), index < len(day) - 1 or day is not self._timelines[tt["room"]]
 
     def _time_travel_consumes(self, action) -> bool:
         """Arrows travel, Enter keeps, Esc goes back to now. Typing, Space and Backspace

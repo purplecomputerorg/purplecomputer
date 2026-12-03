@@ -98,8 +98,10 @@ def test_key_is_newer_unless_the_versions_show_otherwise(key, old, newer):
 @pytest.mark.parametrize("key,old,word", [
     ("build-a-20260330", None, "new"),            # laptop had no version file
     ("build-a-20260330", "build-b-20260101", "new"),
-    ("build-a-20260101", "build-b-20260330", "different"),
     ("build-a-20260330", "build-a-20260330", "different"),
+    ("v2026.03.30-1430", "build-abc1234-20260330", "new"),    # same day, can't tell
+    ("build-a-20260330", "v2.0.1371", "new"),                 # one dated, one numbered: can't tell
+    ("v1.2", "v1.2", "different"),
 ])
 def test_update_screens_say_new_or_different(laptop, key, old, word):
     (laptop / "key-version").write_text(key)
@@ -108,14 +110,44 @@ def test_update_screens_say_new_or_different(laptop, key, old, word):
     assert old_install.key_has(laptop / "key-version") == f"This Key has a {word} version of Purple."
 
 
+@pytest.mark.parametrize("key,old,older", [
+    ("build-a-20260101", "build-b-20260330", True),
+    ("v2026.03.30-0900", "v2026.03.30-1430", True),
+    ("v2.0.1371", "v2.0.1400", True),
+    ("v2.0.1371", "v2.1", True),
+    ("v1.9", "v1.10", True),
+    ("v2.0.1400", "v2.0.1371", False),
+    ("v2.0.1371", "v2.0.1371", False),
+    ("build-a-20260330", "build-b-20260330", False),          # same day
+    ("v2026.03.30-1430", "build-abc1234-20260330", False),    # same day, only one says when
+    ("build-a-20260101", "v2.0.1371", False),                 # one dated, one numbered
+    ("v2.0.1371", "build-a-20270101", False),
+    ("v2.0.1371", "", False),                                 # the laptop's version file is missing
+    ("", "v2.0.1371", False),
+    ("", "", False),
+    ("nonsense", "v2.0.1371", False),
+])
+def test_a_key_is_older_only_when_the_versions_say_so_for_sure(laptop, key, old, older):
+    assert old_install.key_is_older(key, old) is older
+    (laptop / "key-version").write_text(key)
+    (laptop / "keep/purple-version").write_text(old)
+    assert (old_install.key_has(laptop / "key-version") == old_install.OLDER_KEY) is older
+
+
+def test_no_old_purple_no_warning(laptop):
+    (laptop / "key-version").write_text("v1.0")
+    assert old_install.key_has(laptop / "key-version") == "This Key has a new version of Purple."
+
+
+@pytest.mark.parametrize("old,line", [("build-b-20260330", old_install.OLDER_KEY), ("build-b-20251201", "This Key has a new version of Purple.")])
 @pytest.mark.parametrize("screen", [pm.ReinstallConfirmScreen, pm.InstallOverScreen, pm.EmptyUpdateScreen, pm.EmptyInstallOverScreen])
-def test_every_update_screen_opens_with_the_version_line(laptop, monkeypatch, screen):
+def test_every_update_screen_opens_with_the_version_line(laptop, monkeypatch, screen, old, line):
     (laptop / "key-version").write_text("build-a-20260101")
-    (laptop / "keep/purple-version").write_text("build-b-20260330")
+    (laptop / "keep/purple-version").write_text(old)
     monkeypatch.setattr(old_install, "key_has", functools.partial(old_install.key_has, laptop / "key-version"))
 
     async def go():
-        assert screen(make_app()).DESCRIPTION.startswith("This Key has a different version of Purple.\n")
+        assert screen(make_app()).DESCRIPTION.startswith(line + "\n")
     run(go())
 
 
@@ -447,10 +479,15 @@ def test_update_copy_follows_purples_writing_rules(monkeypatch, state):
     run(go())
 
 
+@pytest.mark.parametrize("older_key", [False, True], ids=["", "older-key"])
+@pytest.mark.parametrize("caps", [False, True], ids=["", "caps"])
 @pytest.mark.parametrize("size", SMALL_TO_WIDE, ids=lambda s: f"{s[0]}x{s[1]}")
 @pytest.mark.parametrize("screen", UPDATE_SCREENS, ids=lambda s: s.__name__)
-def test_update_screens_fit_every_screen(size, screen):
+def test_update_screens_fit_every_screen(laptop, monkeypatch, size, screen, caps, older_key):
     from tests.test_dialog_layout import _body_bottom_and_hint_top
+    if older_key:
+        monkeypatch.setattr(old_install, "key_has", lambda: old_install.OLDER_KEY)
+    settings.set_all_caps(caps)
 
     async def go():
         app = make_app(size)

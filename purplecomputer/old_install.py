@@ -72,6 +72,20 @@ def key_is_newer(key_version: str, old_version: str) -> bool:
     return len(key) != len(old)  # same day, but only one says when: can't tell
 
 
+def key_is_older(key_version: str, old_version: str) -> bool:
+    """True only when the versions say so for sure: both dated, or both numbered, and the Key's the lower."""
+    key, old = _build_date(key_version), _build_date(old_version)
+    if key or old:
+        n = min(len(key or ""), len(old or ""))
+        return bool(n) and key[:n] < old[:n]
+    numbers = [re.fullmatch(r"v(\d+(?:\.\d+)+)", v) for v in (key_version, old_version)]
+    return all(numbers) and [int(n) for n in numbers[0][1].split(".")] < [int(n) for n in numbers[1][1].split(".")]
+
+
+OLDER_KEY = ("This Key has an older version of Purple.\n"
+             "It might not show some of\nyour kid's newer work.")
+
+
 def key_has(version_file: Path = Path("/etc/purple-version")) -> str:
     """How the update screens describe this Key's Purple next to the laptop's."""
     def read(path):
@@ -79,6 +93,7 @@ def key_has(version_file: Path = Path("/etc/purple-version")) -> str:
             return path.read_text().strip()
         except OSError:
             return ""
-    old = read(KEEP_DIR / "purple-version")
-    newer = not old or key_is_newer(read(version_file), old)
-    return f"This Key has a {'new' if newer else 'different'} version of Purple."
+    key, old = read(version_file), read(KEEP_DIR / "purple-version")
+    if key_is_older(key, old):
+        return OLDER_KEY
+    return f"This Key has a {'new' if not old or key_is_newer(key, old) else 'different'} version of Purple."

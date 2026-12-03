@@ -271,7 +271,7 @@ probe() {
     save_old_purple "$(part_prefix "$target")2" "$KEEP_DIR" || rc=$?
     case $rc in
         0) local work=EMPTY
-           [ -n "$(find "$KEEP_DIR/config" \( -path '*/saves/*.json' -o -path '*/timeline/*.jsonl' \) -print -quit 2>/dev/null)" ] && work=FOUND
+           [ -n "$(find "$KEEP_DIR/config" \( -path '*/saves/*.json' -o -path '*/timeline/*.jsonl*' \) -print -quit 2>/dev/null)" ] && work=FOUND
            echo "[PURPLE-$work] $(for f in config/computer_name.txt .purple/computer_name.txt computer_name.txt; do
                [ -s "$KEEP_DIR/$f" ] && { cat "$KEEP_DIR/$f"; break; }; done)" ;;
         2) echo "[PURPLE-FOUND-UNREADABLE]" ;;

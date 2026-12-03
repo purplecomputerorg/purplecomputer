@@ -57,3 +57,20 @@ def _family_rooms_end_with_the_test(monkeypatch):
     yield
     for guest in started:
         guest.stop()
+
+
+@pytest.fixture
+def history(monkeypatch, tmp_path):
+    """A timeline folder of its own, and one wall clock for the timeline, the app and the bar:
+    set `history.now` to move it."""
+    import time
+    from types import SimpleNamespace
+
+    from purplecomputer import app, panels, timeline
+    from tests.history import NOW
+    h = SimpleNamespace(dir=tmp_path / "timeline", now=NOW)
+    clock = SimpleNamespace(**{**{k: getattr(time, k) for k in dir(time) if not k.startswith("_")}, "time": lambda: h.now})
+    monkeypatch.setenv("PURPLE_TIMELINE_DIR", str(h.dir))
+    for module in (timeline, app, panels):
+        monkeypatch.setattr(module, "time", clock)
+    return h

@@ -228,7 +228,9 @@ SCRUB_HOLD_S = 0.35       # an arrow held this long in Time Travel starts rewind
 SCRUB_SLOW = 6.0          # steps a second when a hold starts,
 SCRUB_DOUBLE_S = 0.4      # doubling this often,
 SCRUB_CROSS_S = 1.0       # up to crossing a whole session in this long
-SCRUB_REST_S = 0.6        # a held arrow rests this long on each landmark
+SCRUB_REST_S = 0.6        # a held arrow rests this long on its first landmark,
+SCRUB_REST_SHRINK = 0.85  # this much shorter on each one after,
+SCRUB_REST_MIN_S = 0.25   # down to this
 
 
 def keyword_autocomplete(room: str, letters=lambda: False):
@@ -700,11 +702,11 @@ class LoopPanel:
 
 
 class TimeTravelBar:
-    """Every step on one track, split into a stretch per day. A stretch
-    is as wide as the log of its steps (today's twice that),
-    so months of old history never crowd out today; the words say how long
-    ago it really was. A star marks each moment the kid saved. The track only
-    shows where you are: the arrows travel (see PurpleApp._press_time_travel)."""
+    """One track, split into a stretch per day (see `track`). Today's is twice as
+    wide, and old days share stretches, so months of history never crowd out
+    today; the words say how long ago it really was. A star marks each moment
+    the kid saved in the day on show. The track only shows where you are: the
+    arrows travel (see PurpleApp._press_time_travel)."""
     kind = "time"
     in_footer = True   # takes the status strip's place, so the room keeps its full size
 
@@ -715,16 +717,16 @@ class TimeTravelBar:
         index, times, saved = self.app.time_travel_position()
         if not times:
             return
-        now = time.time()
+        runs, older, newer = self.app.time_travel_track()
         pad, cy = g.em(2), rect.y + g.vh(3)
-        when = "Now" if index == len(times) - 1 else time_ago(times[index], now)
+        when = "Now" if not newer else time_ago(times[index], time.time())
         if index in saved:
             when = f"{ICON_STAR}  Saved" + ("" if when == "Now" else f" {when.lower()}")
         g.draw_text(f"Hold to go fast  {LEFT} {RIGHT}", g.vh(1.8), rect.x + pad, cy, "mono", P.MUTED, anchor="midleft")
         g.draw_text(when, g.vh(2.6), rect.centerx, cy, "mono-heavy", P.TEXT, anchor="center")
         draw_key_hint(g, f"{{Enter}} {KEEP}    {{Esc}} {BACK}", g.vh(1.8), rect.right - pad, cy, anchor="midright")
         track = pygame.Rect(rect.x + pad, rect.y + g.vh(5.2), rect.w - 2 * pad, g.vh(3))
-        labels = self._draw_track(g, track, index, times, saved, stretches(times, now))
+        labels = self._draw_track(g, track, runs, older, newer)
         last_left = track.right
         for label, left, right, here in reversed(labels):   # newest first, so Today always fits
             r = g.text(label, g.vh(1.7), "mono").get_rect(midtop=((left + right) // 2, track.bottom + g.vh(0.4)))
@@ -732,32 +734,29 @@ class TimeTravelBar:
                 g.draw_text(label, g.vh(1.7), r.x, r.y, "mono-bold" if here else "mono", P.MUTED if here else P.DIM)
                 last_left = r.x
 
-    def _draw_track(self, g, track, index, times, saved, runs) -> list:
+    def _draw_track(self, g, track, runs, older, newer) -> list:
         """The arrows, stretches, stars and knob, drawn big and scaled down smooth.
         Returns each stretch's (label, left, right, holds the knob) span."""
         k = 3
         surf = pygame.Surface((track.w * k, track.h * k), pygame.SRCALPHA)
         cy, a, bar, knob = track.h * k // 2, g.vh(1) * k, g.vh(0.9) * k, g.vh(1.25) * k
-        live = (index > 0, index < len(times) - 1)
-        for d, x, on in ((-1, a, live[0]), (1, track.w * k - a, live[1])):
+        for d, x, on in ((-1, a, older), (1, track.w * k - a, newer)):
             pygame.draw.polygon(surf, rgb(P.ACCENT if on else P.FIELD), [(x + d * a, cy), (x - d * a * 0.7, cy - a), (x - d * a * 0.7, cy + a)])
         x0, x1 = 2 * a + g.em(1.5) * k, track.w * k - 2 * a - g.em(1.5) * k
         gap = g.em(1.2) * k
-        weights = [(1 + math.log2(end - begin)) * (2 if label == "Today" else 1) for begin, end, label in runs]
-        unit = (x1 - x0 - gap * (len(runs) - 1)) / sum(weights)
-        x, knob_x, days, stars = x0, x0, [], []
-        for (begin, end, label), w in zip(runs, weights):
+        unit = (x1 - x0 - gap * (len(runs) - 1)) / sum(w for _, w, _, _ in runs)
+        x, knob_x, days, stars, reached = x0, x0, [], [], False
+        for label, w, at, starred in runs:
             span = pygame.Rect(round(x), cy - bar // 2, round(w * unit), bar)
-            steps = end - begin
-            at = lambda i: span.centerx if steps == 1 else span.x + bar // 2 + (span.w - bar) * (i - begin) // (steps - 1)
-            if begin <= index < end:
-                knob_x = at(index)
-            stars += [at(i) for i in saved if begin <= i < end]
+            along = lambda f: span.x + bar // 2 + round((span.w - bar) * f)
+            stars += [along(f) for f in starred]
             pygame.draw.rect(surf, rgb(P.FIELD), span, border_radius=bar // 2)
-            past = span.w if index >= end - 1 else knob_x - span.x if index >= begin else 0
+            if at is not None:
+                knob_x, reached = along(at), True
+            past = (span.w if at == 1 else knob_x - span.x) if at is not None else 0 if reached else span.w
             if past:
                 pygame.draw.rect(surf, rgb(P.LINE), (span.x, span.y, max(bar, past), bar), border_radius=bar // 2)
-            days.append((label, span.x // k, span.right // k, begin <= index < end))
+            days.append((label, span.x // k, span.right // k, at is not None))
             x += w * unit + gap
         for sx in stars:
             _star(surf, sx, cy, knob * 1.15, P.ACCENT, P.ON_PRIMARY, k * 2)
@@ -815,18 +814,35 @@ def sessions(times, now, gap=SESSION_GAP_S) -> list:
     return runs
 
 
-def stretches(times, now) -> list:
-    """The days the track draws: the oldest merged into one "Earlier" until there are at most MAX_STRETCHES."""
-    runs = sessions(times, now, gap=math.inf)
+def track(times, index, saved, now, day=None, before=(), after=()) -> list:
+    """The stretches the bar draws, oldest first: [label, weight, knob, stars], with the knob (None when it is
+    in another stretch) and the stars as 0..1 along the stretch. `times` are the steps of the day on show and
+    `day` when its file says that was; `before` and `after` are when the days either side of it were.
+    Days that read the same ("3 weeks ago") share a stretch, and the oldest merge into one "Earlier"."""
+    own = [[0, len(times), day_label(day, now)]] if day else sessions(times, now, gap=math.inf)
+    spans = [(day_label(t, now), None) for t in before] + [(label, (b, e)) for b, e, label in own]
+    runs = []
+    for label, span in spans + [(day_label(t, now), None) for t in after]:
+        if runs and runs[-1][0] == label:
+            runs[-1][1].append(span)
+        else:
+            runs.append([label, [span]])
     while len(runs) > MAX_STRETCHES:
         oldest = runs.pop(0)
-        runs[0][0], runs[0][2] = oldest[0], "Earlier"
-    return runs
+        runs[0] = ["Earlier", oldest[1] + runs[0][1]]
+
+    def along(spans, i):
+        for n, span in enumerate(spans):
+            if span and span[0] <= i < span[1]:
+                b, e = span
+                return (n + (0.5 if e - b == 1 else (i - b) / (e - b - 1))) / len(spans)
+    return [[label, (1 + math.log2(len(spans))) * (2 if label == "Today" else 1), along(spans, index),
+             [f for f in (along(spans, i) for i in saved) if f is not None]] for label, spans in runs]
 
 
-def landmarks(runs, more=()) -> list:
-    """Where a held arrow rests: the very start, how each of the sessions `runs` ended, and `more`."""
-    return sorted({0, *more, *(end - 1 for _, end, _ in runs)})
+def landmarks(runs, more=(), start=True) -> list:
+    """Where a held arrow rests: how each of the sessions `runs` ended, `more`, and (`start`) the very first step."""
+    return sorted({*([0] if start else []), *more, *(end - 1 for _, end, _ in runs)})
 
 
 def scrub_rate(held_s: float, session_steps: int) -> float:

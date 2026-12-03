@@ -73,6 +73,9 @@ def test_probe_names_the_old_install_once(tmp_path):
     (["timeline/art.jsonl"], "FOUND"),
     (["saves/art/1-a.json"], "FOUND"),
     (["kids/leo/timeline/art.jsonl"], "FOUND"),    # only a second kid played
+    (["timeline/art/0003-2026-10-13.jsonl"], "FOUND"),             # history kept a file per day
+    (["timeline/art/0003-2026-10-13.jsonl.gz"], "FOUND"),
+    (["kids/2/timeline/blocks/0001-2026-10-13.jsonl"], "FOUND"),
     (["kids/leo/saves/art/1-a.json"], "FOUND"),
     ([], "EMPTY"),                                 # Purple that was set up but never played
     (["display.json", "saves/art/notes.txt"], "EMPTY"),
@@ -245,3 +248,27 @@ def test_keep_leaves_the_keys_other_kids_behind(tmp_path):
 def test_fresh_brings_the_keys_other_kids_and_none_of_the_laptops(tmp_path):
     cfg = _carry(tmp_path, keep=False) / ".config/purple"
     assert (cfg / "kids/mia/saves/art/2-c.json").exists() and not (cfg / "kids/leo").exists()
+
+
+def test_keep_carries_day_files_compressed_days_and_saves_over_byte_for_byte(tmp_path):
+    work = ["timeline/art/0001-2026-10-11.jsonl.gz", "timeline/art/0002-2026-10-13.jsonl", "timeline/blocks.jsonl",
+            "kids/2/timeline/art/0001-2026-10-13.jsonl", "saves/art/1-a.json"]
+    rc, keep = _save(tmp_path, work=work)
+    assert rc == 0
+    old = tmp_path / "oldroot/home/purple/.config/purple"
+    kept = {str(p.relative_to(keep / "config")): p.read_bytes() for p in (keep / "config").rglob("*") if p.is_file()}
+    assert kept == {str(p.relative_to(old)): p.read_bytes() for p in old.rglob("*") if p.is_file()}
+    assert set(work) <= set(kept)
+
+
+def test_history_at_its_budget_fits_the_ram_a_reinstall_copies_it_through():
+    """save_old_purple copies ~/.config/purple into /run, which both images size at 10% of RAM (RUNSIZE).
+    The smallest laptop that live boots has LIVE_MIN_KB of it; saves and packs share the copy."""
+    import re
+
+    from purplecomputer.timeline import HISTORY_BUDGET
+    live_min_kb = int(re.search(r"^LIVE_MIN_KB=(\d+)", (INSTALL_SH.parent / "initramfs/purple-live").read_text(), re.M)[1])
+    run_bytes = live_min_kb * 1024 // 10
+    newest_files = 5 * 2_000_000        # each room's newest day is outside the budget
+    assert HISTORY_BUDGET + newest_files <= run_bytes * 0.6, "history leaves 40% of /run for saves and packs"
+    assert "KEEP_DIR=/run/purple-keep" in INSTALL_SH.read_text()

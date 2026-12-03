@@ -148,7 +148,7 @@ class Laptop:
         """Seconds from power-on until the root shell answers."""
         end = time.time() + timeout
         while True:
-            self.serial.sendall(b"\necho SHELL''UP\n")
+            self.serial.sendall(b"\x03\necho SHELL''UP\n")              # Ctrl-C: boot noise can leave bash mid-quote
             try:
                 self._read_until(b"SHELLUP", 5)
                 break
@@ -300,7 +300,10 @@ for folder in sorted(p for p in timeline_dir().iterdir() if p.is_dir()):
     tl = RoomTimeline(folder.name)
     tl.load()
     n = len(tl)
-    out[folder.name] = {"files": [f.name for f in day_files(folder)], "steps": n, "tip": bool(tl.tip()),
+    days = [RoomTimeline(folder.name, f) for f in day_files(folder)]
+    for day in days:
+        day.load()
+    out[folder.name] = {"files": [f.name for f in day_files(folder)], "steps": sum(map(len, days)), "tip": bool(tl.tip()),
                         "first": bool(tl.state_at(0)) if n else False,
                         "bytes": sum(f.stat().st_size for f in day_files(folder)[:-1])}
 print("ROOMS=" + json.dumps(out))
@@ -308,10 +311,11 @@ print("ROOMS=" + json.dumps(out))
 
 SEED = """
 import os, random, sys, time
-from purplecomputer.timeline import _day_of, timeline_dir
+from purplecomputer.timeline import _counter, _day_of, day_files, timeline_dir
 days, each = {days}, {each}
 folder = timeline_dir() / "art"
 folder.mkdir(parents=True, exist_ok=True)
+after = max(map(_counter, day_files(folder)), default=0)
 rnd, now = random.Random(7), time.time()
 for n in range(1, days + 1):
     lines, size, cells = [], 0, {{}}
@@ -321,7 +325,7 @@ for n in range(1, days + 1):
             else {{"d": dict(list(cells.items())[-1:]), "r": [], "t": int(now - (days + 1 - n) * 86400 + len(lines))}}
         lines.append(__import__("json").dumps(step, separators=(",", ":")))
         size += len(lines[-1]) + 1
-    (folder / f"{{n:04d}}-{{_day_of(now - (days + 1 - n) * 86400)}}.jsonl").write_text("\\n".join(lines) + "\\n")
+    (folder / f"{{after + n:04d}}-{{_day_of(now - (days + 1 - n) * 86400)}}.jsonl").write_text("\\n".join(lines) + "\\n")
 print("seeded", days, "days of", each)
 """
 
@@ -372,7 +376,7 @@ def reinstall_keep(b: Bench) -> None:
         vm = b.laptop(bits=bits, live=False, disk=disk)
         try:
             vm.wait_purple()
-            vm.py(SEED.format(days=16, each=2 * MB))
+            vm.py(SEED.format(days=56, each=2 * MB), timeout=900)       # more than the budget once compressed: tidy trims to it
             vm.py("from purplecomputer.timeline import tidy, HISTORY_BUDGET; tidy(HISTORY_BUDGET)", timeout=600)
             vm.sh(f"{PURPLE} sh -c 'mkdir -p {CONFIG}/saves/art && for i in $(seq 40); do head -c 250000 /dev/urandom > {CONFIG}/saves/art/$i-x.json; done'")
             before, size = manifest(vm, CONFIG), int(vm.sh(f"du -sb {CONFIG} | cut -f1"))
@@ -408,7 +412,7 @@ def power_cut(b: Bench) -> None:
                 ok = art.get("tip") and art.get("first") and art.get("steps", 0) >= most * 0.5
                 b.expect(ok, f"cut {n - 1}: Art opens with {art.get('steps')} steps back to the first ({len(art.get('files', []))} files)")
                 most = max(most, art.get("steps", 0))
-            paint(vm, rnd.uniform(4, 15), rnd)
+            paint(vm, rnd.choice([4, 8, 15, 35, 50]), rnd)       # long ones outlast the kernel's 30s before it writes
         finally:
             vm.cut()
     vm = b.laptop(live=False, disk=disk)
@@ -438,7 +442,7 @@ def key_pull(b: Bench) -> None:
             kept = rooms(vm)["art"]["steps"]
             paint(vm, 4, rnd)
             vm.sh("(purple-key-save --write >/dev/null 2>&1 &)")
-            time.sleep(rnd.uniform(0.0, 0.6))
+            time.sleep(rnd.uniform(0.0, 0.15))                   # a save takes about a tenth of a second
             vm.mon("device_del key")
             time.sleep(1)
         finally:
@@ -506,11 +510,12 @@ def slow_start(b: Bench) -> None:
             took[label] = vm.wait_purple(1200)
             if label == "nothing to tidy":
                 vm.py(SEED.format(days=4, each=10 * MB), timeout=900)
+                finished = vm.sh(f"cd {CONFIG}/timeline/art && ls *.jsonl | sed \\$d").split()   # all but the newest
             else:
                 rnd, start = random.Random(2), time.time()
                 paint(vm, 5, rnd)
                 vm.shot(b.out / "slow-start-painting.png")
-                done = vm.sh(f"timeout 600 sh -c 'while ls {CONFIG}/timeline/art/*.jsonl | sed \\$d | grep -q .; do sleep 1; done'; echo waited", timeout=620)
+                done = vm.sh(f"timeout 600 sh -c 'cd {CONFIG}/timeline/art; while ls {' '.join(finished)} 2>/dev/null | grep -q .; do sleep 1; done' && echo waited", timeout=620)
                 b.expect("waited" in done and rooms(vm)["art"]["tip"], f"the days were compressed behind play in {time.time() - start:.0f}s more")
         finally:
             vm.off()
@@ -524,7 +529,7 @@ def bench_guest(b: Bench) -> None:
     tools.unlink(missing_ok=True)
     subprocess.run(["mkfs.fat", "-C", "-n", "TOOLS", str(tools), "8192"], check=True, capture_output=True)
     subprocess.run(["mmd", "-i", str(tools), "::/scripts"], check=True)
-    subprocess.run(["mcopy", "-i", str(tools), str(ROOT / "scripts/bench_history.py"), str(ROOT / "scripts/purple-key-save.py"), "::/scripts/"], check=True)
+    subprocess.run(["mcopy", "-i", str(tools), str(ROOT / "scripts/bench_history.py"), str(ROOT / "scripts/purple-key-save.py"), str(ROOT / "scripts/purple-stick-log.py"), "::/scripts/"], check=True)
     for bits in (64, 32):
         vm = b.laptop(bits=bits, key=b.iso, extra=tools)
         try:

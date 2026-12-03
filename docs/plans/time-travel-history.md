@@ -1,6 +1,6 @@
 # Time Travel history: day files
 
-Status: Active (built December 2026; the VM scenarios wait for an image built with it, see As built)
+Status: Active (built December 2026 and every VM scenario passes; what only a real laptop can show is still to do, see As built)
 
 ## Problem
 
@@ -103,7 +103,16 @@ Measured with `just python scripts/bench_history.py` on the dev server (a slow l
 | Hold back through 90 days | 91 stops, slowest 34 ms |
 | A frame alone / while tidy compresses, 99th percentile | 4.0 ms / 4.0 ms (one CPU: 4.0 / 4.3; 25% of one CPU: 4.2 / 4.6) |
 
-In a VM (`just history-vm`, which is `scripts/history_vm.py`): the script's laptops, installs, power cuts, Key saves and Key pulls were run against the image built before this change, to prove the script itself. `run-size` does not depend on the change and passed: `/run` is 10% of RAM on both images at 2 GB, 1 GB and 768 MB. The other seven scenarios need an image built with day files and have not been run.
+In a VM (`just history-vm`, which is `scripts/history_vm.py`), every scenario passes on a fast build with both images (3 December 2026):
+
+- `run-size`: `/run` is 10% of RAM on both images at 2 GB, 1 GB and 768 MB.
+- `reinstall-keep`: 44 MB (64-bit) and 42 MB (32-bit) of history at its budget plus saves arrived byte for byte on 768 MB of RAM.
+- `power-cut`: seven cuts after 4 to 50 seconds of painting; Art opened every time and its history read back to the first step. A cut can lose about the last half minute of steps, as before this change (PUR-189).
+- `key-pull`: seven pulls timed inside the save; the Key always gave back at least its last whole copy.
+- `dead-clock`: boots dated out of order left day files in play order and nothing recent was removed.
+- `key-fill`: a Key at three times its budget was trimmed to 3.5 MB, kept its newest day, and a save at the budget took 1.9 s on a 4 MB/s port.
+- `slow-start`: on one CPU held to 30% with a 4 MB/s disk, three 10 MB days were compressed 13 s after play began, and the first frame was no later (89 s against 98 s with nothing to compress).
+- `bench-guest`: on the shipped Python of both images a room with a 10 MB day opens in 15 ms, a 10 MB day compresses in about 250 ms, and frames stay under 4 ms while it does.
 
 ## Why these budgets
 

@@ -34,7 +34,7 @@ planned_stages() {
     if [ "${PURPLE_PI:-0}" = "1" ]; then echo pi; return; fi
     if [ "${START_STEP:-0}" -le 0 ]; then
         echo x86
-        [ "${FAST_BUILD:-0}" = "1" ] || echo i386
+        builds_i386 && echo i386
     fi
     [ "${START_STEP:-0}" -le 1 ] && echo remaster
     pi_in_full_build && echo pi

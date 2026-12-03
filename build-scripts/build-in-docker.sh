@@ -4,6 +4,7 @@
 #   step: optional step number to start from (0-1, default: 0)
 #     0 = build golden image (pre-built Ubuntu system)
 #     1 = remaster Ubuntu Server ISO (inject hook into initramfs)
+#   --fast: light compression, no Pi image, and the last 32-bit payload reused; add --32 to rebuild that too
 #   --pi: build the Raspberry Pi card image (purple-pi-<date>-<commit>.img.xz) instead of the ISOs
 
 set -e
@@ -22,6 +23,7 @@ FORCE_BUILD=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --fast) FAST_BUILD=1 ;;
+        --32) export PURPLE_FAST_I386=1 ;;
         --pi) PI_BUILD=1 ;;
         --force) FORCE_BUILD=1 ;;
         --ref) BUILD_REF="$2"; shift ;;
@@ -226,6 +228,7 @@ main() {
         -e "PURPLE_VERSION=${PURPLE_VERSION}" \
         -e "PURPLE_COMMIT=${PURPLE_COMMIT}" \
         -e "FAST_BUILD=${FAST_BUILD}" \
+        -e "PURPLE_FAST_I386=${PURPLE_FAST_I386:-0}" \
         -e "PURPLE_PI=${PI_BUILD}" \
         -e "PURPLE_WITH_BACKUP_ISO=${PURPLE_WITH_BACKUP_ISO:-}" \
         "$IMAGE_NAME" \

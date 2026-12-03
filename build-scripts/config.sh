@@ -53,6 +53,11 @@ planned_iso_variants() {
     return 0
 }
 
+# The 32-bit payload is rebuilt by a full build, and by a fast one given --32 (otherwise fast reuses the last one).
+builds_i386() {
+    [ "${START_STEP:-0}" -le 0 ] && { [ "${FAST_BUILD:-0}" != "1" ] || [ "${PURPLE_FAST_I386:-0}" = "1" ]; }
+}
+
 # A full build (step 0, not --fast) ends with the Raspberry Pi card image.
 pi_in_full_build() {
     [ "${FAST_BUILD:-0}" != "1" ] && [ "${START_STEP:-0}" -le 0 ]

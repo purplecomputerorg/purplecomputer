@@ -79,8 +79,8 @@ main() {
         log_step "0/1: Building root filesystem, squashfs, and golden image..."
         timed_stage x86 ./00-build-golden-image.sh
         echo
-        # 32-bit CPU payload (Debian i386, install-only). Skipped on fast builds.
-        if [ "${FAST_BUILD:-0}" != "1" ]; then
+        # 32-bit CPU payload (Debian i386). Fast builds reuse the last one unless given --32.
+        if builds_i386; then
             log_step "0b/1: Building i386 golden image..."
             PURPLE_ARCH=i386 timed_stage i386 ./00-build-golden-image.sh
             echo

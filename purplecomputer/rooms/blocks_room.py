@@ -81,7 +81,7 @@ LIFT_HOLD_S, LIFT_FADE_S, LIFT_SLIDE_S = 1.0, 0.4, 0.14   # the lifted floor: ho
 LIFT_REACH = 2                 # cells the lifted floor reaches each way from the cursor's column
 LIFT_REST = 0.45               # the lifted floor's rim, at rest: how strong it stays after the patch fades
 FLASH_S, FLASH_ALPHA = 0.45, 60   # a wall the bubble knocks into flashes this long, this strong at first
-CEILING_FROM = HEIGHT // 2     # levels a build reaches before the ceiling's rim shows, barely: each level higher it is a step stronger, up to LIFT_REST
+CEILING_FROM = HEIGHT // 2     # levels the cursor's column reaches before the ceiling's rim shows, barely: each level higher it is a step stronger, up to LIFT_REST
 CEILING = [(0, HEIGHT, 0), (WIDTH, HEIGHT, 0), (WIDTH, HEIGHT, DEPTH), (0, HEIGHT, DEPTH)]
 BUMP, BUMP_S = 0.18, 0.18          # cells the waiting block knocks toward a wall an arrow pushes it into, and for how long
 RISE, SINK = "rise", "sink"
@@ -171,7 +171,6 @@ class BlocksRoom(Room):
         self._seen, self._cols = {}, {}
         self._guide, self._guide_lit = Guide(), None   # the guide beside the floor, and its row lit when the layers were painted  # the landed blocks in view coordinates, and each view column's shape
         self._lift = self._lift_timer = None   # (height from, height to, when) Shift last moved the height
-        self._peak = None              # how many levels the build and the floor reach, until a block changes
         self._rim = None               # the ceiling's rim last painted: (what it depends on, picture)
         self._bump = self._bump_timer = None   # (dx, dz, dy, when, flash only) while the waiting block knocks against a wall or the ceiling
         self._fell: list = []          # where the falling blocks were drawn last, in the layers' pixels
@@ -444,7 +443,7 @@ class BlocksRoom(Room):
     def _changed(self, cell=None, landed: bool = True):
         """A block changed in `cell`'s column (world), or with none, everything did. One not yet
         `landed` is drawn over the layers as it falls, and joins them when it lands."""
-        self._built = self._peak = None
+        self._built = None
         if cell is None:
             self._scene = None
         elif landed:
@@ -1092,11 +1091,10 @@ class BlocksRoom(Room):
         self._smooth(surf, painter, self._lift_rect(painter.cam, x, z, h), draw)
 
     def _ceiling_near(self) -> float:
-        """How strong the ceiling's rim shows: nothing until the build or the lifted floor reaches
-        CEILING_FROM levels, then stronger each level, up to the lifted floor's rim at rest at the top."""
-        if self._peak is None:
-            self._peak = 1 + max((y for _, _, y in self._blocks), default=-1)
-        reach = max(self._peak, self._hover + 1) - CEILING_FROM + 1
+        """How strong the ceiling's rim shows: nothing until the next block lands CEILING_FROM levels up,
+        then stronger each level, up to the lifted floor's rim at rest on a full column."""
+        y = self._cursor_y()
+        reach = y + ((self._x, self._z, y) in self._blocks) - CEILING_FROM + 1
         return LIFT_REST * max(0, reach) / (HEIGHT - CEILING_FROM + 1)
 
     def _draw_ceiling(self, surf, cam):

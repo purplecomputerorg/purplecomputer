@@ -328,6 +328,12 @@ check-room *args:
 example-rooms *args:
     @PYTHONPATH={{justfile_directory()}} {{venv}}/bin/python3 scripts/example_rooms.py {{args}}
 
+history_dir := env("PURPLE_TIMELINE_DIR", home_directory() / ".purple-dev-history")
+
+# Three months of made-up Time Travel history for dev mode, in ~/.purple-dev-history (--fresh to redo it)
+seed-history *args:
+    @PURPLE_TIMELINE_DIR={{history_dir}} PYTHONPATH={{justfile_directory()}} {{venv}}/bin/python3 scripts/seed_history.py {{args}}
+
 # Purple Studio (parent-facing web app, studio/): dev server
 studio: studio-bundle
     cd studio && npm install --no-audit --no-fund

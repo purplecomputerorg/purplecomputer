@@ -8,4 +8,6 @@ set -e
 cd "${1:-$HOME/purplecomputer}"
 git pull
 just example-rooms
+just seed-history
+export PURPLE_TIMELINE_DIR="$(just --evaluate history_dir)"  # dev mode keeps Time Travel in RAM without it
 PURPLE_FAKE_PRINTER=1 just run-dev  # Print shows the page on screen instead of printing

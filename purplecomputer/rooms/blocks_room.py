@@ -81,8 +81,7 @@ LIFT_HOLD_S, LIFT_FADE_S, LIFT_SLIDE_S = 1.0, 0.4, 0.14   # the lifted floor: ho
 LIFT_REACH = 2                 # cells the lifted floor reaches each way from the cursor's column
 LIFT_REST = 0.45               # the lifted floor's rim, at rest: how strong it stays after the patch fades
 FLASH_S, FLASH_ALPHA = 0.45, 60   # a wall the bubble knocks into flashes this long, this strong at first
-SOFT_FLASH = 0.5               # the ceiling's flash when a block lands on the top level, of a knock's
-CEILING_NEAR = 3               # levels under the top where the ceiling's rim starts to show: a level higher, a third stronger, up to LIFT_REST
+CEILING_FROM = HEIGHT // 2     # levels a build reaches before the ceiling's rim shows, barely: each level higher it is a step stronger, up to LIFT_REST
 CEILING = [(0, HEIGHT, 0), (WIDTH, HEIGHT, 0), (WIDTH, HEIGHT, DEPTH), (0, HEIGHT, DEPTH)]
 BUMP, BUMP_S = 0.18, 0.18          # cells the waiting block knocks toward a wall an arrow pushes it into, and for how long
 RISE, SINK = "rise", "sink"
@@ -481,7 +480,7 @@ class BlocksRoom(Room):
 
     def _knock(self, dx, dz, dy=0, soft: bool = False):
         """The waiting block knocks against the wall (dx, dz) in view coordinates, or with dy the ceiling
-        or the floor, and springs back. `soft` only flashes it, fainter: a block landed on the top level."""
+        or the floor, and springs back. `soft` only brightens the ceiling's rim a moment: a block landed on the top level."""
         if self._bump is None:
             self._bump = (dx, dz, dy, time.monotonic(), soft)
             self._bump_timer = self.app.timers.every(1 / 60, self._bump_tick)
@@ -498,7 +497,7 @@ class BlocksRoom(Room):
         if self._bump is None:
             return
         dx, dz, dy, since, soft = self._bump
-        fade = (1 - (time.monotonic() - since) / FLASH_S) * (SOFT_FLASH if soft else 1)
+        fade = 1 - (time.monotonic() - since) / FLASH_S
         if fade <= 0 or dy < 0:
             return
         if dy:
@@ -509,8 +508,9 @@ class BlocksRoom(Room):
             corners = [(x0, 0, z0), (x1, 0, z1), (x1, HEIGHT, z1), (x0, HEIGHT, z0)]
         poly = [self._cam.at(*c) for c in corners]
         layer = pygame.Surface(sub.get_size(), pygame.SRCALPHA)
-        pygame.draw.polygon(layer, (*rgb(P.TEXT), round(FLASH_ALPHA * fade)), poly)
-        pygame.draw.polygon(layer, (*rgb(P.TEXT), round(3 * FLASH_ALPHA * fade)), poly, 2)
+        if not soft:
+            pygame.draw.polygon(layer, (*rgb(P.TEXT), round(FLASH_ALPHA * fade)), poly)
+        pygame.draw.polygon(layer, (*rgb(P.TEXT), round((1 if soft else 3) * FLASH_ALPHA * fade)), poly, 2)
         sub.blit(layer, (0, 0))
 
     def _nudge(self) -> tuple:
@@ -1092,12 +1092,12 @@ class BlocksRoom(Room):
         self._smooth(surf, painter, self._lift_rect(painter.cam, x, z, h), draw)
 
     def _ceiling_near(self) -> float:
-        """How strong the ceiling's rim shows: nothing until the build or the lifted floor is within
-        CEILING_NEAR levels of the top, then stronger each level, up to the lifted floor's rim at rest."""
+        """How strong the ceiling's rim shows: nothing until the build or the lifted floor reaches
+        CEILING_FROM levels, then stronger each level, up to the lifted floor's rim at rest at the top."""
         if self._peak is None:
             self._peak = 1 + max((y for _, _, y in self._blocks), default=-1)
-        gap = HEIGHT - max(self._peak, self._hover + 1)
-        return LIFT_REST * max(0.0, 1 - gap / CEILING_NEAR)
+        reach = max(self._peak, self._hover + 1) - CEILING_FROM + 1
+        return LIFT_REST * max(0, reach) / (HEIGHT - CEILING_FROM + 1)
 
     def _draw_ceiling(self, surf, cam):
         """The ceiling's rim, over the build: seen from above, nothing under the ceiling stands in front of it."""

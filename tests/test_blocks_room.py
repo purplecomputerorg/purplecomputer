@@ -785,11 +785,12 @@ def test_the_ceiling_rim_shows_near_the_top_and_flashes_when_a_block_lands_on_it
         monkeypatch.setattr(blocks_room.time, "monotonic", lambda: now[0])
         assert room._ceiling_near() == 0
         strengths = []
-        for tower in (HEIGHT - 4, HEIGHT - 3, HEIGHT - 2, HEIGHT - 1):
+        for tower in range(HEIGHT // 2 - 1, HEIGHT):
             room._blocks = {(0, 0, y): "#ff0000" for y in range(tower)}
             room._changed()
             strengths.append(room._ceiling_near())
-        assert strengths[:2] == [0, 0] and 0 < strengths[2] < strengths[3] < blocks_room.LIFT_REST
+        assert strengths[0] == 0 and strengths == sorted(set(strengths)) and strengths[-1] < blocks_room.LIFT_REST
+        assert strengths[1] < blocks_room.LIFT_REST / 5                  # halfway up: barely there
         app._draw()
         quiet = room._composed.copy()
         edge = tuple(map(round, room._cam.at(WIDTH / 2, HEIGHT, DEPTH)))

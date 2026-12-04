@@ -396,6 +396,7 @@ class PurpleApp:
 
     async def _shutdown(self):
         self._timeline_flush()
+        self.timers.stop_all()   # the loop keeps running while readers stop: a tick would draw on a closed display
         for reader in (self._evdev_reader, self._power_button_reader, self._lid_switch_reader):
             if reader:
                 try:

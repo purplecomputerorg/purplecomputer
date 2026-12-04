@@ -78,6 +78,10 @@ class Timers:
     def every(self, period: float, fn) -> Handle:
         return Handle(self, period, fn, repeat=True)
 
+    def stop_all(self):
+        for h in list(self.active):
+            h.stop()
+
     def intervals(self) -> list:
         """(period, callback name) for every repeating timer that is armed."""
         return [(h._delay, getattr(h._fn, "__qualname__", repr(h._fn))) for h in self.active if h._repeat]

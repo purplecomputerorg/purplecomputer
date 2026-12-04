@@ -45,6 +45,7 @@ KEYD_WAIT_SECS = 10.0
 # scan only happens when the set changes.
 DEVICE_POLL_SECS = 2.0
 SILENT_RESCAN_FIRST_SECS = 5
+NO_KEYBOARD_SCREEN_SECS = 10.0
 
 # Diag log paths. /var/log/purple is on the writable partition of the installed
 # system (same convention as purplecomputer/boot_log.py) and survives reboot.
@@ -976,11 +977,19 @@ class EvdevReader:
             self._warn_if_virtual_only(found)
         return found
 
+    @staticmethod
+    def _has_physical(devices) -> bool:
+        return any(KEYD_VIRTUAL_NAME not in d.name.lower() for d in devices)
+
+    def keyboard_missing(self) -> bool:
+        """No key has ever arrived and only keyd's own device is open."""
+        return not self._got_first_event and not self._has_physical(self._devices)
+
     def _warn_if_virtual_only(self, found) -> None:
         """keyd's uinput device passes every keyboard check even when no
         physical keyboard exists, so a scan can look healthy on a machine that
         can never receive a keypress. Record it: nothing else would show it."""
-        if any(KEYD_VIRTUAL_NAME not in d.name.lower() for d in found):
+        if self._has_physical(found):
             return
         self._diag_once(
             "KBD SCAN: WARNING only the keyd virtual keyboard found, "

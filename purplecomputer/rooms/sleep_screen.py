@@ -12,7 +12,7 @@ from .. import palette as P
 from ..constants import (ICON_BATTERY_MED, ICON_HARDDISK, ICON_HOURGLASS, ICON_KEYBOARD, ICON_LAPTOP, ICON_PLUG, ICON_USB,
                          ICON_VOLUME_OFF, LIVE_AUDIO_MARKER, is_live_boot)
 from ..keyboard import ControlAction
-from ..power_manager import LID_SHUTDOWN_DELAY, get_power_manager, manual_off_hint
+from ..power_manager import LID_SHUTDOWN_DELAY, can_power_back_on, get_power_manager, manual_off_hint
 from .. import old_install
 from ..ui import Overlay, draw_bar, draw_key_hint
 
@@ -196,6 +196,31 @@ class ByeScreen(AsleepBot):
 
     async def handle(self, action):
         pass
+
+
+class NoKeyboardScreen(FullScreen):
+    """The built-in keyboard never came up (guides/keyboard-device-detection.md). Goes away when one does."""
+
+    tick_s = 1.0
+
+    def on_open(self):
+        super().on_open()
+        fix = "Plug in a keyboard."
+        if can_power_back_on():
+            fix = "Press the power button to turn off,\nthen press it again to start Purple."
+            self.status = "Or plug in a USB keyboard."
+        self.message = f"Purple can't find the keyboard.\n\n{fix}"
+
+    def on_close(self):
+        super().on_close()
+        boot_log.heartbeat("keyboard found")
+
+    def tick(self):
+        if not self.app._evdev_reader.keyboard_missing():
+            self.close()
+
+    async def handle(self, action):
+        self.close()
 
 
 class LiveBootSplash(FullScreen):

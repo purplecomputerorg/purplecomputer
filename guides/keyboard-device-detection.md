@@ -101,6 +101,16 @@ To access the log when the keyboard is misbehaving: hold Ctrl+\\ for 3 seconds t
 
 ---
 
+## When No Keyboard Comes Up At All
+
+Sometimes the built-in keyboard never appears as an input device (a Surface Laptop whose controller driver failed at boot: `guides/surface-support.md`). keyd's virtual keyboard still passes the scan, so Purple starts normally and then sits there looking frozen.
+
+Ten seconds after the reader starts (`NO_KEYBOARD_SCREEN_SECS`), if no key has ever arrived and keyd's device is the only one open (`EvdevReader.keyboard_missing()`), Purple shows `NoKeyboardScreen`: turn off with the power button and start again, or plug in a USB keyboard. One power button tap turns off from that screen, with no second press. It closes by itself as soon as a keyboard is adopted. On a Pi that cannot power itself back on it only asks for a keyboard.
+
+Preview it with `just preview play no_keyboard`.
+
+---
+
 ## Devices That Can Fool a Loose Keyboard Detector
 
 - Apple secondary HID interfaces (05ac:820a, 05ac:820b)

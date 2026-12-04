@@ -234,6 +234,9 @@ class PurpleApp:
         from . import tts
         tts.set_muted(self._effective_volume() == 0)
         await self._start_readers()
+        if self._evdev_reader:
+            from .input import NO_KEYBOARD_SCREEN_SECS
+            self.timers.after(NO_KEYBOARD_SCREEN_SECS, self._check_keyboard)
         if os.environ.get("PURPLE_DEV_MODE") != "1":
             demo = os.environ.get("PURPLE_SLEEP_DEMO")
             self._idle_timer = self.timers.every(1.0 if demo else 5.0, self._check_idle_state)
@@ -1709,13 +1712,19 @@ class PurpleApp:
             if isinstance(o, TerminalScreen):
                 o.close_terminal()
         if event.action == "tap":
-            from .rooms.sleep_screen import ShutdownConfirmScreen
-            if self.has_overlay(ShutdownConfirmScreen):
+            from .rooms.sleep_screen import NoKeyboardScreen, ShutdownConfirmScreen
+            if self.has_overlay((ShutdownConfirmScreen, NoKeyboardScreen)):
                 self._show_bye_screen()
             else:
                 self._show_shutdown_confirm()
         elif event.action == "hold":
             self._show_bye_screen()
+
+    def _check_keyboard(self):
+        from .rooms.sleep_screen import NoKeyboardScreen
+        if self._evdev_reader.keyboard_missing():
+            boot_log.heartbeat("no keyboard found, showing the turn off and on screen")
+            self.push(NoKeyboardScreen(self))
 
     def _debug_exit_on_no_input(self):
         if not self._debug_no_input_received:

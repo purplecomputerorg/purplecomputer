@@ -85,6 +85,15 @@ audio worked in the live session but no sound card came up after install).
 just preview play first_boot
 ```
 
+### `no_keyboard`
+
+Shows the screen for a laptop whose keyboard never came up
+(`guides/keyboard-device-detection.md`).
+
+```bash
+just preview play no_keyboard
+```
+
 ### `clear`
 
 Clears the art canvas.

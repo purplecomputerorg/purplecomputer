@@ -81,6 +81,9 @@ LIFT_HOLD_S, LIFT_FADE_S, LIFT_SLIDE_S = 1.0, 0.4, 0.14   # the lifted floor: ho
 LIFT_REACH = 2                 # cells the lifted floor reaches each way from the cursor's column
 LIFT_REST = 0.45               # the lifted floor's rim, at rest: how strong it stays after the patch fades
 FLASH_S, FLASH_ALPHA = 0.45, 60   # a wall the bubble knocks into flashes this long, this strong at first
+SOFT_FLASH = 0.5               # the ceiling's flash when a block lands on the top level, of a knock's
+CEILING_NEAR = 3               # levels under the top where the ceiling's rim starts to show: a level higher, a third stronger, up to LIFT_REST
+CEILING = [(0, HEIGHT, 0), (WIDTH, HEIGHT, 0), (WIDTH, HEIGHT, DEPTH), (0, HEIGHT, DEPTH)]
 BUMP, BUMP_S = 0.18, 0.18          # cells the waiting block knocks toward a wall an arrow pushes it into, and for how long
 RISE, SINK = "rise", "sink"
 SIZE = {"x": WIDTH, "z": DEPTH, "y": HEIGHT}
@@ -169,7 +172,9 @@ class BlocksRoom(Room):
         self._seen, self._cols = {}, {}
         self._guide, self._guide_lit = Guide(), None   # the guide beside the floor, and its row lit when the layers were painted  # the landed blocks in view coordinates, and each view column's shape
         self._lift = self._lift_timer = None   # (height from, height to, when) Shift last moved the height
-        self._bump = self._bump_timer = None   # (dx, dz, dy, when) while the waiting block knocks against a wall or the ceiling
+        self._peak = None              # how many levels the build and the floor reach, until a block changes
+        self._rim = None               # the ceiling's rim last painted: (what it depends on, picture)
+        self._bump = self._bump_timer = None   # (dx, dz, dy, when, flash only) while the waiting block knocks against a wall or the ceiling
         self._fell: list = []          # where the falling blocks were drawn last, in the layers' pixels
         self._falls: dict = {}         # blocks still falling into place, kept out of the layers: (when it was let go, from which level)
         self._hide: dict = {}          # for each of those, (the painter's items, the ones that can stand in front of it on its way)
@@ -306,6 +311,8 @@ class BlocksRoom(Room):
             del self._falls[pos]
             self._hide.pop(pos, None)
             self._changed(pos)
+            if pos[2] == HEIGHT - 1:
+                self._knock(0, 0, 1, soft=True)
         if not landed:
             self.app.repaint(self._fall_patch)
         if not self._falls:
@@ -438,7 +445,7 @@ class BlocksRoom(Room):
     def _changed(self, cell=None, landed: bool = True):
         """A block changed in `cell`'s column (world), or with none, everything did. One not yet
         `landed` is drawn over the layers as it falls, and joins them when it lands."""
-        self._built = None
+        self._built = self._peak = None
         if cell is None:
             self._scene = None
         elif landed:
@@ -472,11 +479,11 @@ class BlocksRoom(Room):
         self._next = None
         return True
 
-    def _knock(self, dx, dz, dy=0):
+    def _knock(self, dx, dz, dy=0, soft: bool = False):
         """The waiting block knocks against the wall (dx, dz) in view coordinates, or with dy the ceiling
-        or the floor, and springs back."""
+        or the floor, and springs back. `soft` only flashes it, fainter: a block landed on the top level."""
         if self._bump is None:
-            self._bump = (dx, dz, dy, time.monotonic())
+            self._bump = (dx, dz, dy, time.monotonic(), soft)
             self._bump_timer = self.app.timers.every(1 / 60, self._bump_tick)
 
     def _bump_tick(self):
@@ -490,12 +497,12 @@ class BlocksRoom(Room):
         to the ceiling, or the ceiling over the whole floor, so it's plain where the edge is."""
         if self._bump is None:
             return
-        dx, dz, dy, since = self._bump
-        fade = 1 - (time.monotonic() - since) / FLASH_S
+        dx, dz, dy, since, soft = self._bump
+        fade = (1 - (time.monotonic() - since) / FLASH_S) * (SOFT_FLASH if soft else 1)
         if fade <= 0 or dy < 0:
             return
         if dy:
-            corners = [(0, HEIGHT, 0), (WIDTH, HEIGHT, 0), (WIDTH, HEIGHT, DEPTH), (0, HEIGHT, DEPTH)]
+            corners = CEILING
         else:
             x0, x1 = (WIDTH, WIDTH) if dx > 0 else (0, 0) if dx < 0 else (0, WIDTH)
             z0, z1 = (DEPTH, DEPTH) if dz > 0 else (0, 0) if dz < 0 else (0, DEPTH)
@@ -508,9 +515,9 @@ class BlocksRoom(Room):
 
     def _nudge(self) -> tuple:
         """(x, z, height) the waiting block is off its spot as it knocks against a wall, in view coordinates."""
-        if self._bump is None or self._moving() is not None:
+        if self._bump is None or self._bump[4] or self._moving() is not None:
             return 0.0, 0.0, 0.0
-        dx, dz, dy, since = self._bump
+        dx, dz, dy, since, _ = self._bump
         reach = BUMP * math.sin(math.pi * min(1.0, (time.monotonic() - since) / BUMP_S))
         return dx * reach, dz * reach, dy * reach
 
@@ -918,6 +925,7 @@ class BlocksRoom(Room):
             self._layers(area.size)
             lap("layers")
             g.surface.blit(self._composed, area)
+            self._draw_ceiling(g.surface.subsurface(area), self._cam)
             self._draw_cursor(g, area)
             lap("cursor")
             self._draw_falls(g.surface.subsurface(area))
@@ -970,6 +978,9 @@ class BlocksRoom(Room):
             return None
         spot = rects[0].unionall(rects[1:]).clip(sub.get_rect())
         sub.blit(self._composed, spot, spot)
+        sub.set_clip(spot)
+        self._draw_ceiling(sub, self._cam)
+        sub.set_clip(None)
         whole = self._cursor_boxes(*self._view(self._x, self._z))[0]
         if spot.colliderect(whole):
             self._draw_cursor(g, area)
@@ -1035,6 +1046,7 @@ class BlocksRoom(Room):
         lap("drop_marks")
         painter.paint(g.surface, items[behind:])
         lap("front")
+        self._draw_ceiling(g.surface, cam)
         self._hover_marks(g.surface, painter, x, z)
         lap("hover_marks")
         self._draw_arrow_keys(g, g.surface, painter, x, z, world=True)
@@ -1079,6 +1091,28 @@ class BlocksRoom(Room):
             pygame.draw.polygon(layer, (*ink, round(170 * rim_strength)), rim, 2 * cam.zoom)
         self._smooth(surf, painter, self._lift_rect(painter.cam, x, z, h), draw)
 
+    def _ceiling_near(self) -> float:
+        """How strong the ceiling's rim shows: nothing until the build or the lifted floor is within
+        CEILING_NEAR levels of the top, then stronger each level, up to the lifted floor's rim at rest."""
+        if self._peak is None:
+            self._peak = 1 + max((y for _, _, y in self._blocks), default=-1)
+        gap = HEIGHT - max(self._peak, self._hover + 1)
+        return LIFT_REST * max(0.0, 1 - gap / CEILING_NEAR)
+
+    def _draw_ceiling(self, surf, cam):
+        """The ceiling's rim, over the build: seen from above, nothing under the ceiling stands in front of it."""
+        if not (strength := self._ceiling_near()):
+            return
+        by = 1 if self._moving() is not None else SMOOTH
+        rect = bbox([cam.at(*c) for c in CEILING]).inflate(8, 8)
+        deps = cam, by, strength, P.TEXT
+        if self._rim is None or self._rim[0] != deps:
+            layer = pygame.Surface((rect.w * by, rect.h * by), pygame.SRCALPHA)
+            big = cam.zoomed(by, rect.topleft)
+            pygame.draw.polygon(layer, (*rgb(P.TEXT), round(170 * strength)), [big.at(*c) for c in CEILING], 2 * by)
+            self._rim = deps, layer if by == 1 else pygame.transform.smoothscale(layer, rect.size)
+        surf.blit(self._rim[1], rect)
+
     def _square(self, cam, x, z, h, reach: int) -> pygame.Rect:
         """The screen square reaching `reach` pixels each way from the column's middle at height h."""
         px, py = cam.at(x + 0.5, h, z + 0.5)
@@ -1104,6 +1138,7 @@ class BlocksRoom(Room):
                 self._lifted_floor(sub, painter, vx, vz, *lifted)
             self._drop_marks(sub, painter, vx, vz, y)
             sub.blit(self._front, clip, clip)
+            self._draw_ceiling(sub, painter.cam)
             if cut:
                 self._smooth(sub, painter, self._square(painter.cam, vx, vz, cut, round(painter.cam.cell(vx, cut, vz) * 1.3)),
                              lambda layer, big: self._arrowhead(layer, big.cam, vx, vz, cut))

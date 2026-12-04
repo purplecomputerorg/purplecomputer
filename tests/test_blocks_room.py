@@ -778,6 +778,37 @@ def test_at_a_wall_the_key_that_way_is_a_curb_and_pushing_into_it_knocks_the_wai
     run(go())
 
 
+def test_the_ceiling_rim_shows_near_the_top_and_flashes_when_a_block_lands_on_it(monkeypatch):
+    async def go():
+        app, room = _blocks()
+        now = [100.0]
+        monkeypatch.setattr(blocks_room.time, "monotonic", lambda: now[0])
+        assert room._ceiling_near() == 0
+        strengths = []
+        for tower in (HEIGHT - 4, HEIGHT - 3, HEIGHT - 2, HEIGHT - 1):
+            room._blocks = {(0, 0, y): "#ff0000" for y in range(tower)}
+            room._changed()
+            strengths.append(room._ceiling_near())
+        assert strengths[:2] == [0, 0] and 0 < strengths[2] < strengths[3] < blocks_room.LIFT_REST
+        app._draw()
+        quiet = room._composed.copy()
+        edge = tuple(map(round, room._cam.at(WIDTH / 2, HEIGHT, DEPTH)))
+        ox, oy = room._origin
+        assert app.g.surface.get_at((edge[0] + ox, edge[1] + oy))[:3] != quiet.get_at(edge)[:3]     # the rim's near edge
+        room._x = room._z = 0
+        await type_text(app, "a")                                        # the top block: the ceiling flashes, the bubble stays
+        assert room._bump is None
+        now[0] += 2 * blocks_room.DROP_S
+        room._fall_tick()
+        assert room._ceiling_near() == blocks_room.LIFT_REST
+        assert room._bump[2] == 1 and room._nudge() == (0.0, 0.0, 0.0)
+        room._blocks.clear()
+        room._changed()
+        room._hover = HEIGHT - 1                                         # a floor lifted to the top shows it too
+        assert room._ceiling_near() == blocks_room.LIFT_REST
+    run(go())
+
+
 def test_at_the_top_level_going_higher_knocks_and_a_full_tower_wraps_right(monkeypatch):
     async def go():
         app, room = _blocks()

@@ -58,7 +58,7 @@ def _land(room):
 def _from_scratch(app, room) -> bytes:
     """The screen with every Blocks cache dropped first."""
     room._scene = room._painter = room._built = None
-    room._smoothed, room._split_at = {}, None
+    room._smoothed, room._split_at, room._rim = {}, None, None
     app._draw()
     return _screen(app)
 

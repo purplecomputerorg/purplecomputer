@@ -76,6 +76,27 @@ For Surface Laptop 2 specifically, the stock kernel with `i915.enable_dpcd_backl
 
 ## Known Issues
 
+### Built-in keyboard missing after boot (Surface Laptop)
+
+Seen on a first-generation Surface Laptop (DMI name `Surface Laptop`), now and then, most often on the first boot after an install with the Purple Key still plugged in. Purple looks frozen: the screen is up, no key does anything, and only the power button works. A USB keyboard works at once.
+
+The keyboard hangs off the Surface Aggregator, an embedded controller the kernel talks to over a serial port. On a bad boot its driver (`surface_serial_hub`) fails within a millisecond of the port appearing and the kernel never retries, so the keyboard (`MSHW0096`) is never created:
+
+```
+serial serial0: tty port ttyS4 registered
+WARNING: ... ssam_controller_destroy ... ssam_serial_hub_probe [surface_aggregator]
+```
+
+`/var/log/purple/evdev.log` then says `only the keyd virtual keyboard found, no physical keyboard enumerated`. Why the driver fails is not known; it is over too fast to be the controller timing out.
+
+Binding the driver again brings the keyboard up, and Purple adopts it within two seconds:
+
+```bash
+echo serial0-0 | sudo tee /sys/bus/serial/drivers/surface_serial_hub/bind
+```
+
+`purple-surface-keyboard.service` (`scripts/purple-surface-keyboard.sh`) does this on every boot for a serial device left without a driver, up to five tries, and says what it did in the journal (`journalctl -u purple-surface-keyboard`). Machines without that driver are untouched.
+
 ### xrandr output name `None-1`
 
 Without the DPCD backlight fix, xrandr reports the display as `None-1` rather than a standard name like `eDP-1`. This is cosmetic when the DPCD fix is applied and xrandr works properly. If it persists after the fix, it doesn't affect functionality.

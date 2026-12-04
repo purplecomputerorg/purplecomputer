@@ -1,0 +1,10 @@
+[Unit]
+Description=Purple Computer: start a Surface keyboard controller that failed at boot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/purple-surface-keyboard
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

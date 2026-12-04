@@ -1281,6 +1281,9 @@ JOURNAL
     chmod +x "$MOUNT_DIR/usr/local/bin/purple-stage-reboot"
     cp /purple-src/config/systemd/purple-stage-reboot.service "$MOUNT_DIR/etc/systemd/system/"
     chroot "$MOUNT_DIR" systemctl enable purple-stage-reboot.service
+    install -m 755 /purple-src/scripts/purple-surface-keyboard.sh "$MOUNT_DIR/usr/local/bin/purple-surface-keyboard"
+    cp /purple-src/config/systemd/purple-surface-keyboard.service "$MOUNT_DIR/etc/systemd/system/"
+    chroot "$MOUNT_DIR" systemctl enable purple-surface-keyboard.service
     cp /purple-src/scripts/purple-usb-cache.py "$MOUNT_DIR/usr/local/bin/purple-usb-cache"
     chmod +x "$MOUNT_DIR/usr/local/bin/purple-usb-cache"
     cp /purple-src/config/systemd/purple-usb-cache.service "$MOUNT_DIR/etc/systemd/system/"

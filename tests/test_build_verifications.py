@@ -664,3 +664,38 @@ def test_mac_speaker_drivers_are_built_pinned_and_checked():
     assert "snd-hda-codec-(cirrus|cs8409)" in src, "initrd must not load the codec before the hook can"
     assert "s/struct snd_pci_quirk\\b/struct hda_quirk/g" in src, \
         "Ubuntu 6.8 backports hda_quirk; without the rewrite the CS4208 driver does not compile"
+
+
+def _surface_keyboard(tmp_path, bound: bool, starts: bool = True):
+    """Run the script on a made-up /sys; returns what it wrote to bind and what it printed."""
+    import subprocess
+    driver = tmp_path / "bus/serial/drivers/surface_serial_hub"
+    dev = tmp_path / "bus/serial/devices/serial0-0"
+    driver.mkdir(parents=True)
+    dev.mkdir(parents=True)
+    (tmp_path / "bus/serial/devices/serial0").mkdir()
+    if bound:
+        (dev / "driver").mkdir()
+    bind = driver / "bind"
+    if starts and not bound:
+        bind.symlink_to(dev / "driver")  # the write that binds makes the driver appear
+    out = subprocess.run(["sh", str(ROOT / "scripts/purple-surface-keyboard.sh")], text=True, capture_output=True,
+                         env={"PURPLE_SYSFS": str(tmp_path), "PURPLE_SURFACE_RETRY_S": "0", "PATH": "/usr/bin:/bin"})
+    assert out.returncode == 0
+    return (bind.read_text() if bind.exists() else ""), out.stdout
+
+
+def test_surface_keyboard_controller_is_started_when_its_driver_did_not(tmp_path):
+    src = _build_source()
+    assert 'scripts/purple-surface-keyboard.sh "$MOUNT_DIR/usr/local/bin/purple-surface-keyboard"' in src
+    assert "systemctl enable purple-surface-keyboard.service" in src
+    assert _surface_keyboard(tmp_path / "a", bound=False) == ("serial0-0\n", "serial0-0 had no driver, started it on try 1\n")
+    assert _surface_keyboard(tmp_path / "b", bound=True) == ("", "")
+    assert _surface_keyboard(tmp_path / "c", bound=False, starts=False)[1] == "serial0-0 has no driver and would not start\n"
+
+
+def test_surface_keyboard_script_does_nothing_without_the_surface_driver(tmp_path):
+    import subprocess
+    out = subprocess.run(["sh", str(ROOT / "scripts/purple-surface-keyboard.sh")], text=True, capture_output=True,
+                         env={"PURPLE_SYSFS": str(tmp_path), "PATH": "/usr/bin:/bin"})
+    assert (out.returncode, out.stdout, out.stderr) == (0, "", "")

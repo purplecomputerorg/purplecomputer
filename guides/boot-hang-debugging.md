@@ -339,15 +339,15 @@ sudo keyd monitor                           # watch events live, press keys
 
 Press grave — it should print `esc`. Press right alt — it should print `f2`. If either fails, the remap isn't being applied.
 
-### Reading `purple-boot.log` for keyd status
+### Reading `evdev.log` for keyd status
 
-`purplecomputer/input.py:_find_keyboards()` logs every device it opens. In the boot log you want to see:
+`purplecomputer/input.py:_find_keyboards()` logs every device it opens to `/var/log/purple/evdev.log`. You want to see:
 
 ```
-KBD SCAN: strict via scan: /dev/input/eventN (keyd virtual keyboard)
+KBD SCAN: keyboard /dev/input/eventN (keyd virtual keyboard)
 ```
 
-If instead you see only `KBD SCAN: strict via scan: /dev/input/eventN (Apple SPI Keyboard)` (or similar physical-keyboard name) with no `keyd virtual keyboard` entry, keyd's virtual device isn't present. Check in order:
+If instead you see only `KBD SCAN: keyboard /dev/input/eventN (Apple SPI Keyboard)` (or similar physical-keyboard name) with no `keyd virtual keyboard` entry, keyd's virtual device isn't present. Check in order:
 
 1. `systemctl status keyd` — did it fail to start? Read `journalctl -u keyd -b`.
 2. `journalctl -b | grep keyd` — did it crash?

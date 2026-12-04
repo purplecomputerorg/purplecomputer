@@ -33,7 +33,6 @@ from purplecomputer.input import (
 # =============================================================================
 
 EV_KEY = 1
-EV_REP = 0x14
 EV_MSC = 4
 MSC_SCAN = 4
 
@@ -54,12 +53,10 @@ class FakeInputDevice:
     """Mimics evdev.InputDevice for testing."""
 
     def __init__(self, path: str, name: str = "Fake Device",
-                 key_caps: Optional[set] = None,
-                 has_ev_rep: bool = True):
+                 key_caps: Optional[set] = None):
         self.path = path
         self.name = name
         self._key_caps = key_caps or set()
-        self._has_ev_rep = has_ev_rep
         self._events: asyncio.Queue = asyncio.Queue()
         self._closed = False
         self._grabbed = False
@@ -67,12 +64,7 @@ class FakeInputDevice:
         self.fd = id(self)
 
     def capabilities(self):
-        caps = {}
-        if self._key_caps:
-            caps[EV_KEY] = list(self._key_caps)
-        if self._has_ev_rep:
-            caps[EV_REP] = [0, 1]
-        return caps
+        return {EV_KEY: list(self._key_caps)} if self._key_caps else {}
 
     def grab(self):
         if self._grabbed:
@@ -431,9 +423,9 @@ class TestPowerButtonLifecycle:
     def test_starts_task_per_device(self):
         async def _test():
             pb1 = FakeInputDevice("/dev/input/event0", "LNXPWRBN",
-                                  {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                  {KeyCode.KEY_POWER})
             pb2 = FakeInputDevice("/dev/input/event1", "PNP0C0C",
-                                  {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                  {KeyCode.KEY_POWER})
 
             reader = PowerButtonReader(callback=AsyncCallback(), hold_seconds=3)
             with patch.object(reader, '_find_power_buttons', return_value=[pb1, pb2]):
@@ -446,9 +438,9 @@ class TestPowerButtonLifecycle:
     def test_stop_closes_all_devices(self):
         async def _test():
             pb1 = FakeInputDevice("/dev/input/event0", "LNXPWRBN",
-                                  {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                  {KeyCode.KEY_POWER})
             pb2 = FakeInputDevice("/dev/input/event1", "PNP0C0C",
-                                  {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                  {KeyCode.KEY_POWER})
 
             reader = PowerButtonReader(callback=AsyncCallback(), hold_seconds=3)
             with patch.object(reader, '_find_power_buttons', return_value=[pb1, pb2]):
@@ -479,9 +471,9 @@ class TestPowerButtonEvents:
         async def _test():
             cb = AsyncCallback()
             pb1 = FakeInputDevice("/dev/input/event0", "LNXPWRBN",
-                                  {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                  {KeyCode.KEY_POWER})
             pb2 = FakeInputDevice("/dev/input/event1", "PNP0C0C",
-                                  {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                  {KeyCode.KEY_POWER})
 
             reader = PowerButtonReader(callback=cb, hold_seconds=3)
             with patch.object(reader, '_find_power_buttons', return_value=[pb1, pb2]):
@@ -503,9 +495,9 @@ class TestPowerButtonEvents:
         async def _test():
             cb = AsyncCallback()
             pb1 = FakeInputDevice("/dev/input/event0", "LNXPWRBN",
-                                  {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                  {KeyCode.KEY_POWER})
             pb2 = FakeInputDevice("/dev/input/event1", "PNP0C0C",
-                                  {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                  {KeyCode.KEY_POWER})
 
             reader = PowerButtonReader(callback=cb, hold_seconds=3)
             with patch.object(reader, '_find_power_buttons', return_value=[pb1, pb2]):
@@ -530,9 +522,9 @@ class TestPowerButtonEvents:
         async def _test():
             cb = AsyncCallback()
             pb1 = FakeInputDevice("/dev/input/event1", "Power Button",
-                                  {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                  {KeyCode.KEY_POWER})
             pb2 = FakeInputDevice("/dev/input/event2", "Power Button",
-                                  {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                  {KeyCode.KEY_POWER})
 
             reader = PowerButtonReader(callback=cb, hold_seconds=3)
             with patch.object(reader, '_find_power_buttons', return_value=[pb1, pb2]):
@@ -559,7 +551,7 @@ class TestPowerButtonHotplug:
         async def _test():
             cb = AsyncCallback()
             late = FakeInputDevice("/dev/input/event0", "LNXPWRBN",
-                                   {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                   {KeyCode.KEY_POWER})
 
             reader = PowerButtonReader(callback=cb, hold_seconds=3)
             with patch.object(reader, '_find_power_buttons', return_value=[]), \
@@ -591,7 +583,7 @@ class TestPowerButtonHotplug:
         unchanged path set, so emptiness alone has to force rescans."""
         async def _test():
             pb = FakeInputDevice("/dev/input/event0", "PNP0C0C",
-                                 {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                 {KeyCode.KEY_POWER})
 
             reader = PowerButtonReader(callback=AsyncCallback(), hold_seconds=3)
             with patch.object(reader, '_device_paths',
@@ -613,7 +605,7 @@ class TestPowerButtonHotplug:
     def test_dead_read_loop_triggers_readoption(self):
         async def _test():
             pb = FakeInputDevice("/dev/input/event0", "LNXPWRBN",
-                                 {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                 {KeyCode.KEY_POWER})
 
             reader = PowerButtonReader(callback=AsyncCallback(), hold_seconds=3)
             with patch.object(reader, '_device_paths',
@@ -624,7 +616,7 @@ class TestPowerButtonHotplug:
 
                 # Node dies without disappearing; a rescan finds a fresh handle.
                 fresh = FakeInputDevice("/dev/input/event0", "LNXPWRBN",
-                                        {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                        {KeyCode.KEY_POWER})
                 with patch.object(reader, '_find_power_buttons', return_value=[fresh]):
                     pb.close()
                     await asyncio.sleep(0.1)
@@ -639,7 +631,7 @@ class TestPowerButtonHotplug:
         """The poll runs for the whole session, so it has to stay free."""
         async def _test():
             pb = FakeInputDevice("/dev/input/event0", "LNXPWRBN",
-                                 {KeyCode.KEY_POWER}, has_ev_rep=False)
+                                 {KeyCode.KEY_POWER})
             reader = PowerButtonReader(callback=AsyncCallback(), hold_seconds=3)
             scans = []
 
@@ -739,75 +731,44 @@ class TestBackwardCompat:
 # Keyboard Detection Criteria Tests (validation logic, no evdev dependency)
 # =============================================================================
 
-class TestKeyboardValidation:
-    """Test the keyboard validation criteria used by _find_keyboards."""
+class TestKeyboardScan:
+    """_find_keyboards opens every device that has KEYBOARD_KEYS and nothing else."""
 
-    def _letter_keys(self):
-        """The letter key range used in detection code."""
-        return set(range(KeyCode.KEY_A, KeyCode.KEY_Z + 1))
+    def _scan(self, devices, unreadable=()):
+        from types import SimpleNamespace
+        by_path = {d.path: d for d in devices}
 
-    def _required_keys(self):
-        return self._letter_keys() | {
-            KeyCode.KEY_ENTER, KeyCode.KEY_SPACE, KeyCode.KEY_LEFTSHIFT,
-        }
+        def open_device(path):
+            if path in unreadable:
+                raise PermissionError(path)
+            return by_path[path]
+        fake = SimpleNamespace(list_devices=lambda: [*unreadable, *by_path], InputDevice=open_device,
+                               ecodes=SimpleNamespace(EV_KEY=EV_KEY))
+        reader = EvdevReader(callback=AsyncCallback())
+        logged = []
+        with patch.dict(sys.modules, {"evdev": fake}), patch.object(reader, "_diag", logged.append):
+            return reader._find_keyboards(), logged
 
-    def test_full_keyboard_passes_strict(self):
-        caps = _full_keyboard_caps()
-        assert self._required_keys().issubset(caps)
+    def test_every_keyboard_is_found_and_the_rest_are_closed(self):
+        kbd = FakeInputDevice("/dev/input/event4", "AT Translated Set 2 keyboard", _full_keyboard_caps())
+        keyd = FakeInputDevice("/dev/input/event3", "keyd virtual keyboard", _full_keyboard_caps())
+        media = FakeInputDevice("/dev/input/event5", "HID 05ac:820a", {KeyCode.KEY_A, KeyCode.KEY_ENTER, KeyCode.KEY_POWER})
+        lid = FakeInputDevice("/dev/input/event0", "Lid Switch")
+        found, logged = self._scan([kbd, keyd, media, lid])
+        assert found == [keyd, kbd]
+        assert media._closed and lid._closed and not kbd._closed
+        assert logged == ["KBD SCAN: keyboard /dev/input/event3 (keyd virtual keyboard)",
+                          "KBD SCAN: keyboard /dev/input/event4 (AT Translated Set 2 keyboard)",
+                          "KBD SCAN: listening on 2 keyboard device(s)"]
 
-    def test_partial_hid_fails_strict(self):
-        """A USB HID device with only a few keys fails."""
-        caps = {KeyCode.KEY_A, KeyCode.KEY_B, KeyCode.KEY_ENTER, KeyCode.KEY_POWER}
-        assert not self._required_keys().issubset(caps)
+    def test_a_device_that_cannot_be_opened_is_skipped(self):
+        kbd = FakeInputDevice("/dev/input/event1", "KB", _full_keyboard_caps())
+        assert self._scan([kbd], unreadable=["/dev/input/event0"])[0] == [kbd]
 
-    def test_missing_enter_fails(self):
-        caps = self._letter_keys() | {KeyCode.KEY_SPACE, KeyCode.KEY_LEFTSHIFT}
-        assert not self._required_keys().issubset(caps)
-
-    def test_missing_space_fails(self):
-        caps = self._letter_keys() | {KeyCode.KEY_ENTER, KeyCode.KEY_LEFTSHIFT}
-        assert not self._required_keys().issubset(caps)
-
-    def test_missing_shift_included_in_letter_range(self):
-        """KEY_LEFTSHIFT (42) is within KEY_A..KEY_Z range, so it's
-        automatically included. This test documents that behavior."""
-        assert KeyCode.KEY_LEFTSHIFT >= KeyCode.KEY_A
-        assert KeyCode.KEY_LEFTSHIFT <= KeyCode.KEY_Z
-
-    def test_no_ev_rep_fails_strict(self):
-        """A device without EV_REP fails the strict check."""
-        dev = FakeInputDevice("/dev/input/event0", "NoRepeat",
-                              _full_keyboard_caps(), has_ev_rep=False)
-        assert EV_REP not in dev.capabilities()
-
-    def test_ev_rep_present_passes(self):
-        dev = FakeInputDevice("/dev/input/event0", "RealKB",
-                              _full_keyboard_caps(), has_ev_rep=True)
-        assert EV_REP in dev.capabilities()
-
-    def test_power_button_caps_too_few_keys(self):
-        """Power button has < 20 keys (classified as dedicated)."""
-        caps = {KeyCode.KEY_POWER}
-        assert len(caps) < 20
-
-    def test_keyboard_with_power_has_many_keys(self):
-        """Keyboard + KEY_POWER has >= 20 keys (classified as keyboard)."""
-        caps = _full_keyboard_caps() | {KeyCode.KEY_POWER}
-        assert len(caps) >= 20
-
-    def test_loose_match_uses_letter_range(self):
-        """Loose match checks letter key range (KEY_A to KEY_Z)."""
-        letter_keys = self._letter_keys()
-        # Must be a non-empty range covering the main keyboard rows
-        assert len(letter_keys) > 0
-        assert KeyCode.KEY_A in letter_keys
-        assert KeyCode.KEY_Z in letter_keys
-
-    def test_loose_match_rejects_small_cap_set(self):
-        """A device with only a few letter keys should fail loose match too."""
-        small = {KeyCode.KEY_A, KeyCode.KEY_B}
-        letter_keys = self._letter_keys()
-        assert not letter_keys.issubset(small)
+    def test_keyboard_keys_are_codes_30_to_44_not_the_alphabet(self):
+        from purplecomputer.input import KEYBOARD_KEYS
+        assert KEYBOARD_KEYS == frozenset(range(30, 45))
+        assert KeyCode.KEY_LEFTSHIFT in KEYBOARD_KEYS and KeyCode.KEY_Q not in KEYBOARD_KEYS
 
 
 class TestSilentKeyboardRecovery:
@@ -1147,9 +1108,9 @@ class TestSilentKeyboardRecovery:
 
         _run(_test())
 
-    def test_failed_grab_reaches_the_diag_log(self):
-        """A device another process holds stays open and silent forever, so the
-        failure has to land in the log the silent-keyboard reports come from."""
+    def test_refused_grab_reaches_the_diag_log(self):
+        """A device another process holds stays open and silent, so that has
+        to land in the log the silent-keyboard reports come from."""
         async def _test():
             kbd = FakeInputDevice("/dev/input/event0", "KB", _full_keyboard_caps())
             kbd.grab()  # another process got there first
@@ -1161,7 +1122,7 @@ class TestSilentKeyboardRecovery:
                 await reader.start()
                 await reader.stop()
 
-            assert any("KBD GRAB" in m and "FAILED" in m for m in logged)
+            assert any("KBD GRAB" in m and "already grabbed" in m for m in logged)
 
         _run(_test())
 

@@ -244,6 +244,12 @@ KEYCODE_TO_NAME: dict[int, str] = {
 # RawKeyEvent
 # =============================================================================
 
+# Key codes 30 to 44: the home row, four punctuation keys, left Shift and Z,
+# not the alphabet. A keyboard has them all; a media-key or power-button
+# interface does not.
+KEYBOARD_KEYS = frozenset(range(KeyCode.KEY_A, KeyCode.KEY_Z + 1))
+
+
 @dataclass
 class RawKeyEvent:
     """
@@ -384,8 +390,8 @@ class EvdevReader:
         self._diag(msg)
 
     def _grab_device(self, dev) -> None:
-        """Grab exclusively. A failed grab is not cosmetic: another process
-        (keyd) holds the device, so our fd stays open and silent forever.
+        """Grab exclusively. A refused grab means another process (keyd) holds
+        the device: our fd stays open and silent, and its keys come from keyd.
 
         Skipped while grabs are deliberately released (VT switch, shutdown):
         a device adopted in that window must not re-take the keyboard.
@@ -396,7 +402,7 @@ class EvdevReader:
             dev.grab()
             self._diag_once(f"KBD GRAB: {dev.path} ok")
         except (IOError, OSError) as e:
-            self._diag_once(f"KBD GRAB: {dev.path} FAILED ({e}), grabbed elsewhere, will be silent")
+            self._diag_once(f"KBD GRAB: {dev.path} already grabbed ({e}): keyd has it, its keys come through keyd")
 
     async def start(self) -> None:
         """Start reading keyboard events in background."""
@@ -871,109 +877,28 @@ class EvdevReader:
             await asyncio.sleep(0.1)
 
     def _find_keyboards(self):
-        """Find all real keyboard input devices.
+        """Open every device that has KEYBOARD_KEYS.
 
-        Some laptops expose two keyboard devices (e.g. AT Translated Set 2
-        keyboard on two different event nodes). Which one delivers key events
-        can change when USB devices are plugged/unplugged, so listen on all
-        of them, just like PowerButtonReader listens on all power buttons.
-
-        Must not be fooled by USB flash drives that expose HID interfaces with
-        partial keyboard capabilities.
-
-        A real keyboard has: all 26 letter keys, Enter, Space, at least one
-        Shift, and EV_REP (auto-repeat). USB drive HID interfaces typically
-        report some key capabilities but lack the full set or EV_REP.
+        All of them, not the best one: a laptop can show its keyboard on two
+        nodes, and a fake that never sends a key costs one silent handle
+        (guides/keyboard-device-detection.md). Keyboards keyd has grabbed are
+        opened too and stay silent, so no key press arrives twice.
         """
         import evdev
-        from evdev import InputDevice
 
-        _diag = self._diag_once
-
-        letter_keys = set(range(KeyCode.KEY_A, KeyCode.KEY_Z + 1))
-        required_keys = letter_keys | {
-            KeyCode.KEY_ENTER,
-            KeyCode.KEY_SPACE,
-            KeyCode.KEY_LEFTSHIFT,
-        }
-
-        def _is_real_keyboard(dev):
-            caps = dev.capabilities()
-            key_caps = set(caps.get(evdev.ecodes.EV_KEY, []))
-            return required_keys.issubset(key_caps) and evdev.ecodes.EV_REP in caps
-
-        def _has_letter_keys(dev):
-            return letter_keys.issubset(set(dev.capabilities().get(evdev.ecodes.EV_KEY, [])))
-
-        def _gather(predicate, label):
-            """Iterate by-id first (stable names), then all event nodes.
-
-            Returns every device passing `predicate`. The keyd virtual keyboard
-            is matched by the same strict predicate as any physical keyboard,
-            so there is no keyd-specific branch here. Devices keyd has grabbed
-            via EVIOCGRAB emit no events to other readers, so opening them
-            alongside the virtual device is harmless: no key press can emerge
-            from two paths at once.
-            """
-            found = []
-            seen_paths = set()
-
-            by_id = Path("/dev/input/by-id")
-            if by_id.exists():
-                for link in sorted(by_id.iterdir()):
-                    name = link.name.lower()
-                    if "kbd" not in name and "keyboard" not in name:
-                        continue
-                    try:
-                        real_path = str(link.resolve())
-                        if real_path in seen_paths:
-                            continue
-                        dev = InputDevice(real_path)
-                    except (PermissionError, OSError):
-                        continue
-                    if predicate(dev):
-                        _diag(f"KBD SCAN: {label} via by-id: {real_path} ({dev.name})")
-                        found.append(dev)
-                        seen_paths.add(real_path)
-                    else:
-                        dev.close()
-
-            for dev_path in sorted(evdev.list_devices()):
-                if dev_path in seen_paths:
-                    continue
-                try:
-                    dev = InputDevice(dev_path)
-                except (PermissionError, OSError):
-                    continue
-                if predicate(dev):
-                    _diag(f"KBD SCAN: {label} via scan: {dev_path} ({dev.name})")
-                    found.append(dev)
-                    seen_paths.add(dev_path)
-                else:
-                    # Only keyboard-ish rejects are worth a line. Logging every
-                    # touchpad and lid switch would push the real answer out of
-                    # the parent menu's diagnostics view, which shows 10 lines.
-                    try:
-                        if _has_letter_keys(dev):
-                            _diag(f"KBD SCAN: rejected {dev_path} ({dev.name})")
-                    except OSError:
-                        pass  # Node vanished mid-scan; still needs the close below
-                    dev.close()
-
-            return found
-
-        found = _gather(_is_real_keyboard, "strict")
+        found = []
+        for path in sorted(evdev.list_devices()):
+            try:
+                dev = evdev.InputDevice(path)
+            except OSError:
+                continue
+            if KEYBOARD_KEYS.issubset(dev.capabilities().get(evdev.ecodes.EV_KEY, ())):
+                self._diag_once(f"KBD SCAN: keyboard {path} ({dev.name})")
+                found.append(dev)
+            else:
+                dev.close()
         if found:
-            _diag(f"KBD SCAN: listening on {len(found)} keyboard device(s)")
-            self._warn_if_virtual_only(found)
-            return found
-
-        # Loose fallback: some keyboards (e.g. Apple SPI in Touch Bar Macs)
-        # lack EV_REP but are still the user's only keyboard.
-        _diag("KBD SCAN: no strict matches, falling back to loose match")
-        found = _gather(_has_letter_keys, "loose")
-        if found:
-            _diag(f"KBD SCAN: {len(found)} device(s) via loose match")
+            self._diag_once(f"KBD SCAN: listening on {len(found)} keyboard device(s)")
             self._warn_if_virtual_only(found)
         return found
 

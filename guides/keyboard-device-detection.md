@@ -56,18 +56,15 @@ With the minimal X11 setup, X11 may not claim event5 anymore, leaving it availab
 
 ---
 
-## The Fix (Phase 1: Strict Detection)
+## The Fix (Phase 1: A Key-Set Check)
 
-Made `_find_keyboard()` in `purplecomputer/input.py` use strict validation instead of just checking for the presence of any letter keys.
+`_find_keyboards()` in `purplecomputer/input.py` stopped trusting by-id names. A device counts as a keyboard when it has every key in `KEYBOARD_KEYS`: key codes 30 to 44, which are the home row, four punctuation keys, left Shift and Z. It is not the alphabet (Q to P and X to M are never looked at), but every keyboard has all fifteen and a media-key or power-button interface does not.
 
-A real keyboard must have:
-- All 26 letter keys (KEY_A through KEY_Z)
-- KEY_ENTER, KEY_SPACE, KEY_LEFTSHIFT
-- EV_REP capability (auto-repeat, which real keyboards support but HID interfaces don't)
+This is hardware-agnostic: no vendor name checks, no Apple-specific logic.
 
-Falls back to a looser check (just letter keys) if nothing passes the strict test, to avoid breaking on exotic hardware.
+**A stricter tier that never ran.** Until December 2026 the code tried a strict check first (those keys, plus Enter, Space and auto-repeat, `EV_REP`) and fell back to the key-set check when nothing passed. Nothing ever passed: python-evdev lists an event type in `capabilities()` only when the kernel reports a code under it, and the kernel's `EVIOCGBIT` answers `EINVAL` for `EV_REP`, so `EV_REP` was never there. Every machine was already running on the key-set check alone, so the strict tier was deleted. The tests had passed because their fake device listed `EV_REP`.
 
-This is hardware-agnostic: no vendor name checks, no Apple-specific logic. It works because the test is "can this device type full sentences?" which only real keyboards can do.
+What made the key-set check enough is Phase 2: Purple reads every match, so a fake that slips through costs one silent handle.
 
 ## The Fix (Phase 2: Multi-Device Support)
 
@@ -96,6 +93,7 @@ The log also records:
 - First occurrence of the grave/escape remap firing (confirms tilde works)
 - Any unrecognized keycodes with their scancodes (catches keys sending unexpected codes)
 - Read loop start/stop for each device
+- `KBD GRAB: ... already grabbed`: normal for every physical keyboard while keyd runs, since keyd holds it and its keys arrive through `keyd virtual keyboard`
 
 To access the log when the keyboard is misbehaving: hold Ctrl+\\ for 3 seconds to switch to tty2, then `cat /tmp/evdev-diag.log`.
 
@@ -111,11 +109,11 @@ Preview it with `just preview play no_keyboard`.
 
 ---
 
-## Devices That Can Fool a Loose Keyboard Detector
+## Devices That Can Look Like a Keyboard
 
 - Apple secondary HID interfaces (05ac:820a, 05ac:820b)
 - USB flash drives that expose HID keyboard interfaces (BadUSB-style)
 - Barcode scanners and similar HID devices that register some key capabilities
 - KVM switches that present virtual keyboard devices
 
-All of these may have some `EV_KEY` capabilities and even "kbd" in their by-id names, but none have the full key set + EV_REP of a real keyboard.
+All of these may have some `EV_KEY` capabilities and even "kbd" in their by-id names. One that also has all of `KEYBOARD_KEYS` is opened alongside the real keyboard and read like any other; if it never sends a key, it changes nothing.

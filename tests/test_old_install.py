@@ -5,6 +5,8 @@ import asyncio
 import functools
 import json
 import subprocess
+import threading
+import time
 
 import pytest
 
@@ -12,6 +14,7 @@ from purplecomputer import old_install, settings
 from purplecomputer.audio import snap_volume
 from purplecomputer.harness import make_app, press, run, type_text
 from purplecomputer.rooms import parent_menu as pm
+from purplecomputer.rooms import sleep_screen
 from purplecomputer.rooms.sleep_screen import LiveBootSplash
 
 NAME = "Sam's Computer"
@@ -373,18 +376,50 @@ def test_what_install_sh_prints_is_what_the_app_reads(monkeypatch, tmp_path, kwa
     assert old_install._run() == result
 
 
-def test_a_key_pressed_before_the_probe_finishes_skips_the_popup_but_the_menu_still_updates(monkeypatch, installs):
+def slow_probe(monkeypatch, done, result=("found", NAME)):
     monkeypatch.setattr(old_install, "_result", None)
-    monkeypatch.setattr(old_install, "_run", lambda: ("found", NAME))
+    monkeypatch.setattr(old_install, "_run", lambda: done.wait(5) and result)
+    old_install.start()
+
+
+@pytest.mark.parametrize("result,popup", [(("found", NAME), pm.InstallOverScreen), (("empty", NAME), pm.EmptyInstallOverScreen),
+                                          (("unreadable", ""), None), (old_install.NONE, None)])
+def test_a_key_pressed_before_the_probe_finishes_waits_for_it_then_shows_what_it_found(monkeypatch, result, popup):
+    done = threading.Event()
+    slow_probe(monkeypatch, done, result)
 
     async def go():
         app = make_app()
-        app.push(LiveBootSplash(app))
+        splash = LiveBootSplash(app)
+        app.push(splash)
         await press(app, "space")
+        await press(app, "space")
+        assert app.top is splash and splash.hint == splash._CHECKING
+        app._draw()
+        done.set()
+        old_install._thread.join()
+        splash.tick()
+        assert isinstance(app.top, popup) if popup else app.top is None
+    run(go())
+
+
+def test_a_probe_still_running_after_the_wait_starts_purple_and_the_menu_still_updates(monkeypatch, installs):
+    done = threading.Event()
+    slow_probe(monkeypatch, done)
+    monkeypatch.setattr(LiveBootSplash, "PROBE_WAIT_S", 0.01)
+
+    async def go():
+        app = make_app()
+        splash = LiveBootSplash(app)
+        app.push(splash)
+        await press(app, "space")
+        await asyncio.sleep(0.02)
+        splash.tick()
         assert app.top is None
         menu = pm.ParentMenu(app)
         app.push(menu)
         assert pm._install_label(True) == "Install on this Computer"
+        done.set()
         menu._install_to_disk()
         (await name_screen(app)).close(NAME)
         assert isinstance(app.top, pm.ReinstallConfirmScreen)
@@ -529,10 +564,32 @@ def test_welcome_screen_fits_with_the_update_note_and_a_sound_warning(monkeypatc
     run(go())
 
 
+@pytest.mark.parametrize("size", SMALL_TO_WIDE, ids=lambda s: f"{s[0]}x{s[1]}")
+def test_only_the_checking_welcome_screen_has_a_bar_and_it_fits(monkeypatch, size):
+    bars = []
+    monkeypatch.setattr(sleep_screen, "draw_bar", lambda g, x, y, w, h, fraction, **k: bars.append((y, y + h, fraction)))
+
+    async def go():
+        app = make_app(size)
+        app.audio_ok = False
+        splash = LiveBootSplash(app)
+        app.push(splash)
+        splash.tick()
+        splash.draw(app.g)
+        assert not bars
+        splash._start_by = time.monotonic() + splash.PROBE_WAIT_S / 2
+        hint, text = [], app.g.draw_text
+        app.g.draw_text = lambda t, px, x, y, *a, **k: (hint.append(y + app.g.line_height(px, "sans")), text(t, px, x, y, *a, **k))
+        splash.draw(app.g)
+        (top, bottom, fraction), = bars
+        assert hint[-1] <= top and bottom <= app.g.h
+        assert fraction == pytest.approx(0.5, abs=0.05)
+    run(go())
+
+
 # --- doing it twice, or not at all ----------------------------------------------
 
 def test_two_presses_on_install_ask_once(monkeypatch, installs):
-    import time
     calls = []
     monkeypatch.setattr(old_install, "_result", None)
     monkeypatch.setattr(old_install, "_run", lambda: calls.append(1) or time.sleep(0.1) or ("found", NAME))
@@ -550,8 +607,6 @@ def test_two_presses_on_install_ask_once(monkeypatch, installs):
 
 
 def test_probes_from_two_threads_run_once(monkeypatch):
-    import threading
-    import time
     calls = []
     monkeypatch.setattr(old_install, "_result", None)
     monkeypatch.setattr(old_install, "_run", lambda: calls.append(1) or time.sleep(0.05) or ("empty", NAME))

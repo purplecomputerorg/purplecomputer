@@ -51,7 +51,7 @@ Why `empty` brings the Key's work whole: the laptop has nothing for it to clash 
 
 ## Timing
 
-The probe mounts the laptop's disk, so it can take a few seconds. A key pressed on the welcome screen before it finishes skips the pop-up: the parent plays, and Parent Menu, Install waits for the probe and then shows the right confirm screen. The welcome note switches to the update line as soon as the probe finishes.
+The probe mounts the laptop's disk, so it can take a few seconds. A key pressed on the welcome screen before it finishes keeps the welcome screen up, with "Checking this laptop for Purple..." in place of "Press any key to start" and a bar under it that fills over the 10 seconds, until the probe answers; then Purple starts or the pop-up shows. After 10 seconds (`LiveBootSplash.PROBE_WAIT_S`) Purple starts without the pop-up, and Parent Menu, Install waits for the probe and then shows the right confirm screen. The welcome note switches to the update line as soon as the probe finishes. The boot log says how long the probe took (`old install: found in 3.2s`) and when a key had to wait for it.
 
 ## Known gap
 

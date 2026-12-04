@@ -8,7 +8,10 @@ each one empties /run/purple-keep and mounts the old root.
 import re
 import subprocess
 import threading
+import time
 from pathlib import Path
+
+from . import boot_log
 
 PAYLOAD_PATH = Path("/cdrom/purple/install.sh")
 KEEP_DIR = Path("/run/purple-keep")
@@ -16,6 +19,7 @@ NONE = (None, "")
 UPDATES = ("found", "empty")  # Purple that this Key updates: with the kid's work, or with only settings (v1)
 _lock = threading.Lock()
 _result = None
+_thread = None
 
 
 def _run():
@@ -41,7 +45,9 @@ def probe() -> tuple:
     global _result
     with _lock:
         if _result is None:
+            began = time.monotonic()
             _result = _run()
+            boot_log.heartbeat(f"old install: {_result and _result[0]} in {time.monotonic() - began:.1f}s")
         return _result or NONE
 
 
@@ -50,8 +56,15 @@ def known() -> tuple:
     return _result or NONE
 
 
+def running() -> bool:
+    """Whether the startup probe is still looking."""
+    return bool(_thread and _thread.is_alive())
+
+
 def start():
-    threading.Thread(target=probe, daemon=True, name="old-install").start()
+    global _thread
+    _thread = threading.Thread(target=probe, daemon=True, name="old-install")
+    _thread.start()
 
 
 def _build_date(version: str) -> str | None:

@@ -7,13 +7,14 @@ import time
 import pygame
 
 from .. import backlight
+from .. import boot_log
 from .. import palette as P
 from ..constants import (ICON_BATTERY_MED, ICON_HARDDISK, ICON_HOURGLASS, ICON_KEYBOARD, ICON_LAPTOP, ICON_PLUG, ICON_USB,
                          ICON_VOLUME_OFF, LIVE_AUDIO_MARKER, is_live_boot)
 from ..keyboard import ControlAction
 from ..power_manager import LID_SHUTDOWN_DELAY, get_power_manager, manual_off_hint
 from .. import old_install
-from ..ui import Overlay, draw_key_hint
+from ..ui import Overlay, draw_bar, draw_key_hint
 
 
 def _friendly_time(seconds: float) -> str:
@@ -206,6 +207,7 @@ class LiveBootSplash(FullScreen):
     _AUDIO_WARNING = (ICON_VOLUME_OFF, "Sound is not working on this computer. Plug in a USB audio adapter, "
                                        "or open the Parent Menu to see Support info.")
     hint = "Press any key to start"
+    _CHECKING = "Checking this laptop for Purple..."
 
     def draw(self, g):
         g.fill(self.bg)
@@ -221,7 +223,7 @@ class LiveBootSplash(FullScreen):
         card = pygame.Rect(0, 0, icon_w + max(w for w, _ in sizes) + 2 * pad, sum(h for _, h in sizes) + gap * (len(notes) - 1) + 2 * pad)
         bot_h, title_px, hint_px = g.vh(15), em(1.8), em(1.0)
         title_h, hint_h = g.line_height(title_px, "sans-bold"), g.line_height(hint_px, "sans")
-        y = max(em(1), (g.h - (bot_h + em(1.4) + title_h + em(1.8) + card.h + em(2.4) + hint_h)) // 2)
+        y = max(em(1), (g.h - (bot_h + em(1.4) + title_h + em(1.8) + card.h + em(2.4) + hint_h + em(1.3))) // 2)
         bot = g.image("bot.png", bot_h)
         g.surface.blit(bot, bot.get_rect(midtop=(g.w // 2, y)))
         y += bot_h + em(1.4)
@@ -234,6 +236,10 @@ class LiveBootSplash(FullScreen):
             g.draw_markup(text, px, card.x + pad + icon_w, y, "sans", P.TEXT, card.w - icon_w - 2 * pad)
             y += h + gap
         g.draw_text(self.hint, hint_px, g.w // 2, card.bottom + em(2.4), "sans", P.TEXT, anchor="midtop")
+        if self._start_by:  # fills over the longest the check is waited for
+            bar_w, bar_h = em(14), max(2, em(0.3))
+            draw_bar(g, (g.w - bar_w) // 2, card.bottom + em(2.4) + hint_h + em(1.0), bar_w, bar_h,
+                     1 - (self._start_by - time.monotonic()) / self.PROBE_WAIT_S, radius=bar_h // 2)
 
     tick_s = 0.25
 
@@ -245,8 +251,25 @@ class LiveBootSplash(FullScreen):
         if (warn, old) != (self.status, self._old_purple):
             self.status, self._old_purple = warn, old
             self.app.invalidate()
+        if self._start_by:
+            self._start_when_probed()
+
+    PROBE_WAIT_S = 10
+    _BAR_TICK_S = 0.05
+    _start_by = None
 
     async def handle(self, action):
+        self._start_by = self._start_by or time.monotonic() + self.PROBE_WAIT_S
+        self._start_when_probed()
+
+    def _start_when_probed(self):
+        if old_install.running() and time.monotonic() < self._start_by:
+            if self.hint != self._CHECKING:
+                boot_log.heartbeat("welcome: key before the old install probe finished, waiting")
+                self.hint = self._CHECKING
+                self._timer.stop()
+                self._timer = self.app.timers.every(self._BAR_TICK_S, self.tick)
+            return self.app.invalidate()
         self.close()
         from .parent_menu import POPUP_SCREENS
         if screen := POPUP_SCREENS.get(old_install.known()[0]):

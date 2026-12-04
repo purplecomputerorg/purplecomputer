@@ -223,6 +223,7 @@ purple_debug_if_key_held() {
 # the text seconds after systemd starts, so this is what a customer finds when
 # boot never got that far. Sizes match purple-stick-log.py.
 purple_stick_report() {
+    grep -qw purple.nowrite=1 /proc/cmdline && return 0
     local part mnt=/purple-stick f=/purple-stick/PURPLE-LOG r=/run/purple/stick-report head n
     part=$(blkid -L PURPLEUSB 2>/dev/null) || return 0
     mkdir -p "$mnt" /run/purple && mount -t exfat -o rw,noatime "$part" "$mnt" 2>/dev/null || return 0
@@ -314,8 +315,9 @@ set timeout_style=menu
 set default=0
 
 set purple_debug_args="i915.enable_psr=0 i915.enable_fbc=0 systemd.show_status=true username=purple cloud-init=disabled systemd.mask=subiquity.service systemd.mask=snapd.service systemd.mask=snapd.socket systemd.mask=ssh.service systemd.mask=ssh.socket systemd.mask=udisks2.service systemd.mask=casper-md5check.service purple.debug=1"
+set purple_normal_args="i915.enable_psr=0 i915.enable_fbc=0 quiet loglevel=0 systemd.show_status=false vt.global_cursor_default=0 console=tty63 console=ttyS0,115200 username=purple cloud-init=disabled systemd.mask=subiquity.service systemd.mask=snapd.service systemd.mask=snapd.socket systemd.mask=ssh.service systemd.mask=ssh.socket systemd.mask=udisks2.service systemd.mask=casper-md5check.service vt.default_red=0x2d,0xaa,0x00,0xaa,0x00,0xaa,0x00,0xaa,0x55,0xff,0x55,0xff,0x55,0xff,0x55,0xff vt.default_grn=0x1b,0x00,0xaa,0x55,0x00,0x00,0xaa,0xaa,0x55,0x55,0xff,0xff,0x55,0x55,0xff,0xff vt.default_blu=0x4e,0x00,0x00,0x00,0xaa,0xaa,0xaa,0xaa,0x55,0x55,0x55,0x55,0xff,0xff,0xff,0xff"
 # The submenu opens a new scope that only keeps exported variables.
-export purple_debug_args
+export purple_debug_args purple_normal_args
 
 menuentry "Troubleshooting: start Purple and show what's happening" {
     set gfxpayload=keep
@@ -337,11 +339,20 @@ menuentry "Troubleshooting: try every fix for USB drive problems" {
 
 menuentry "Start Purple normally" {
     set gfxpayload=keep
-    linux /casper/vmlinuz$purple_variant boot=$purple_boot $purple_args i915.enable_psr=0 i915.enable_fbc=0 quiet loglevel=0 systemd.show_status=false vt.global_cursor_default=0 console=tty63 console=ttyS0,115200 username=purple cloud-init=disabled systemd.mask=subiquity.service systemd.mask=snapd.service systemd.mask=snapd.socket systemd.mask=ssh.service systemd.mask=ssh.socket systemd.mask=udisks2.service systemd.mask=casper-md5check.service vt.default_red=0x2d,0xaa,0x00,0xaa,0x00,0xaa,0x00,0xaa,0x55,0xff,0x55,0xff,0x55,0xff,0x55,0xff vt.default_grn=0x1b,0x00,0xaa,0x55,0x00,0x00,0xaa,0xaa,0x55,0x55,0xff,0xff,0x55,0x55,0xff,0xff vt.default_blu=0x4e,0x00,0x00,0x00,0xaa,0xaa,0xaa,0xaa,0x55,0x55,0x55,0x55,0xff,0xff,0xff,0xff ---
+    linux /casper/vmlinuz$purple_variant boot=$purple_boot $purple_args $purple_normal_args ---
     initrd /casper/initrd$purple_variant
 }
 
 submenu "More options (for support)" {
+    # For testing a Key that will still ship: nopersistent keeps casper from
+    # making or using its log partition, purple.nowrite=1 stops Purple's own
+    # writers (PURPLE-LOG, PURPLE-SAVE, the admin menu's switches).
+    menuentry "Start Purple without changing this Key" {
+        set gfxpayload=keep
+        linux /casper/vmlinuz$purple_variant boot=$purple_boot $purple_args $purple_normal_args nopersistent purple.nowrite=1 ---
+        initrd /casper/initrd$purple_variant
+    }
+
     menuentry "Keyboard test" {
         set gfxpayload=keep
         linux /casper/vmlinuz$purple_variant boot=$purple_boot $purple_args $purple_debug_args purple.inputtest=1 ---

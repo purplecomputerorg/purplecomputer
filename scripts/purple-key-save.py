@@ -12,7 +12,7 @@ nothing stays mounted and no filesystem metadata changes.
 good copy and leaves MARKER, which tells Purple this Key keeps work.
 --write (Purple, through sudo) packs the state into the older slot and writes
 that slot's header last, so a power cut or a pulled stick mid-write leaves
-the other copy as the newest good one. --reset (cleanlog) clears the file.
+the other copy as the newest good one (nothing at all on a purple.nowrite=1 start). --reset (cleanlog) clears the file.
 Kept apart from purple-stick-log so that script stays as release/1.x has it.
 """
 import fcntl
@@ -52,6 +52,7 @@ HEADER_BYTES, SLOT_BYTES, SLOT_HEAD = 4096, 32 << 20, 512
 MNT = "/run/purple-diag/save-ro"
 MARKER = "/run/purple/key-save"  # "partition offset sequence": Purple reads it to know saving works
 LOCK = "/run/purple/key-save.lock"
+CMDLINE = "/proc/cmdline"
 CONFIG_DIR = "/home/purple/.config/purple"
 USER = "purple"
 # Exit codes Purple reads (purplecomputer/key_save.py)
@@ -203,7 +204,18 @@ def restore():
     return 0
 
 
+def nowrite():
+    """Started from "Start Purple without changing this Key": saving says it worked and writes nothing."""
+    try:
+        with open(CMDLINE) as f:
+            return "purple.nowrite=1" in f.read().split()
+    except OSError:
+        return False
+
+
 def write():
+    if nowrite():
+        return OK
     try:
         lock = os.open(LOCK, os.O_RDWR | os.O_CREAT, 0o600)
         fcntl.flock(lock, fcntl.LOCK_EX)

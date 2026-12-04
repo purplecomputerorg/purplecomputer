@@ -549,6 +549,29 @@ def test_debug_menu_try_everything_entry():
     assert "STAGE_DIR=/run/purple-stage\nSTAGED_IMAGE=$STAGE_DIR/purple-os.img.zst\n" in install
 
 
+def test_the_nowrite_menu_entry_turns_off_everything_that_writes_to_the_key():
+    """"Start Purple without changing this Key" is the ordinary boot plus two
+    arguments: casper's own switch for its log partition, and the flag each of
+    Purple's writers checks."""
+    remaster = (ROOT / "build-scripts" / "01-remaster-iso.sh").read_text()
+    menu = remaster.split("<< 'GRUB_MENU'")[1].split("GRUB_MENU")[0]
+    linux = lambda title: re.search(r"linux (.*) ---", menu.split(f'menuentry "{title}"')[1].split("}")[0]).group(1)
+    assert linux("Start Purple without changing this Key") == linux("Start Purple normally") + " nopersistent purple.nowrite=1"
+    assert "export purple_debug_args purple_normal_args" in menu, "the entry is in the submenu's scope"
+    standard = remaster.split("<< 'GRUB_PURPLE'")[1].split("GRUB_PURPLE")[0]
+    normal = re.search(r'set purple_normal_args="(.*)"', menu).group(1)
+    assert f"$purple_args {normal} ---" in standard, "the menu's normal boot is the standard ISO's"
+    hook = remaster.split("<< 'HOOKS_EOF'")[1].split("HOOKS_EOF")[0]
+    report = hook.split("purple_stick_report() {\n")[1]
+    assert report.startswith("    grep -qw purple.nowrite=1 /proc/cmdline && return 0\n"), "before the stick is mounted"
+    unit = (ROOT / "config" / "systemd" / "purple-stick-log.service").read_text()
+    assert "ConditionKernelCommandLine=!purple.nowrite=1" in unit
+    assert "purple.nowrite" not in (ROOT / "config" / "systemd" / "purple-key-save.service").read_text(), \
+        "the Key's state is still restored, so Save looks the same; only --write is a no-op"
+    admin = (ROOT / "scripts" / "purple-admin-boot.sh").read_text()
+    assert "! grep -qw purple.nowrite=1 /proc/cmdline && W=$(mktemp -d) && mount -L writable" in admin
+
+
 def test_every_iso_carries_the_image_manifest():
     """install.sh checks the image against the manifest range by range before
     wiping the disk, so the plain ISO needs it too, not only with-backup."""

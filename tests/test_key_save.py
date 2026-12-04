@@ -69,3 +69,20 @@ def test_restore_refuses_a_linked_config_folder(tmp_path):
     except OSError:
         pass
     assert list(elsewhere.iterdir()) == []
+
+
+def test_a_nowrite_start_says_saved_and_leaves_the_key_as_it_was(tmp_path, monkeypatch):
+    k = _load()
+    dev, f = _save_dev(tmp_path, k)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/settings.json").write_text('{"v": 1}')
+    (tmp_path / "marker").write_text(f"{dev} 100 0\n")
+    cmdline = tmp_path / "cmdline"
+    for name, path in (("MARKER", "marker"), ("LOCK", "lock"), ("CONFIG_DIR", "config"), ("CMDLINE", "cmdline")):
+        monkeypatch.setattr(k, name, str(tmp_path / path))
+    before = dev.read_bytes()
+    cmdline.write_text("boot=casper nopersistent purple.nowrite=1 ---\n")
+    assert k.write() == k.OK and dev.read_bytes() == before
+    assert (tmp_path / "marker").read_text() == f"{dev} 100 0\n"
+    cmdline.write_text("boot=casper quiet ---\n")
+    assert k.write() == k.OK and [s for s, _ in f.read_slots()] == [1], "an ordinary start does write"

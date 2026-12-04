@@ -292,6 +292,21 @@ def test_initramfs_hook_claims_a_start_and_writes_only_its_slot(tmp_path):
     assert (tmp_path / "run" / "stick-start").read_text() == "2\n"
 
 
+def test_initramfs_hook_writes_nothing_on_a_nowrite_start(tmp_path):
+    k = _real()
+    remaster = (ROOT / "build-scripts" / "01-remaster-iso.sh").read_text()
+    hook = remaster.split("<< 'HOOKS_EOF'")[1].split("HOOKS_EOF")[0]
+    hook = hook.replace("/purple-stick", str(tmp_path / "stick")).replace("/run/purple", str(tmp_path / "run"))
+    hook = hook.replace("/proc/cmdline", str(tmp_path / "cmdline"))
+    (tmp_path / "cmdline").write_text("boot=casper quiet nopersistent purple.nowrite=1 ---\n")
+    (tmp_path / "stick").mkdir()
+    log = tmp_path / "stick" / "PURPLE-LOG"
+    log.write_bytes(k.pristine())
+    stubs = 'blkid() { echo /dev/x; }; mount() { :; }; umount() { :; }; dmesg() { echo line; }'
+    subprocess.run(["sh", "-c", f"{hook}\n{stubs}\npurple_stick_report one"], check=True)
+    assert log.read_bytes() == k.pristine() and not (tmp_path / "run").exists()
+
+
 def test_usb_cache_mapped_files_are_image_relative_regular_files():
     files = _usb_cache_module().mapped_files()
     assert any("libc" in p or "python" in p for p in files), "this test's own process maps them"

@@ -11,7 +11,7 @@ TAG="# purple-admin"
 
 if [ -f "$NEXT" ]; then
     mv -f "$NEXT" "$NOW"
-elif W=$(mktemp -d) && mount -L writable "$W" 2>/dev/null; then
+elif ! grep -qw purple.nowrite=1 /proc/cmdline && W=$(mktemp -d) && mount -L writable "$W" 2>/dev/null; then
     # A Purple Key's live boot gives /var/log a new folder on its writable partition every start
     # (install-logs-<date>.N/log), so the switch is in an earlier start's folder: the newest one wins.
     LAST=$(ls -t "$W"/install-logs-*/log/purple/admin-next-start 2>/dev/null | head -1)

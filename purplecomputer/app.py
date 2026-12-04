@@ -34,6 +34,7 @@ from .rooms import ROOM_CLASSES, ROOM_NAMES
 from .input import EvdevReader, LidSwitchReader, PowerButtonReader, RawKeyEvent, check_evdev_available, chime_skip_key_held
 from .keyboard import (
     CharacterAction, ControlAction, InputFloodGuard, KeyboardStateMachine, NavigationAction, RoomAction,
+    ShiftAction,
     detect_keyboard_mode,
 )
 from .palette import ASDF_ROW, QWERTY_ROW, ZXCV_ROW, get_key_color
@@ -1356,13 +1357,14 @@ class PurpleApp:
     def _step_time_travel(self, delta: int):
         self._show_step(self._time_travel["index"] + delta)
 
-    def _press_time_travel(self, direction: str, big=False):
+    def _press_time_travel(self, direction: str, big=False, move=True):
         """A tap moves one step, and held on it keeps stepping at a steady pace. With Shift (`big`) a tap
-        goes to the next landmark, and held on it goes from landmark to landmark."""
+        goes to the next landmark, and held on it goes from landmark to landmark. `move` off only sets the pace."""
         from .panels import SCRUB_HOLD_S, SCRUB_REST_S
         self._stop_scrub()
         delta = -1 if direction == "left" else 1
-        (self._to_landmark if big else self._step_time_travel)(delta)
+        if move:
+            (self._to_landmark if big else self._step_time_travel)(delta)
         now = time.monotonic()
         self._time_travel["hold"] = {"direction": direction, "big": big, "wait": now + (SCRUB_REST_S if big else SCRUB_HOLD_S),
                                      "jumps": 1, "last": now, "carry": 0.0, "timer": self.timers.every(SCRUB_TICK_S, self._scrub_tick)}
@@ -1372,6 +1374,7 @@ class PurpleApp:
         if tt and tt["hold"]:
             tt["hold"]["timer"].stop()
             tt["hold"] = None
+            self.invalidate()
 
     def _scrub_tick(self):
         from .panels import SCRUB_REST_MIN_S, SCRUB_REST_S, SCRUB_REST_SHRINK, SCRUB_STEPS_S
@@ -1403,6 +1406,11 @@ class PurpleApp:
         if delta > 0 and tt["day"] is not day:
             self._show_step(tt["landmarks"][0])
 
+    def time_travel_fast(self) -> bool:
+        """An arrow goes landmark to landmark: Shift is down, a tap of it is waiting, or the held arrow began with one."""
+        hold = self._time_travel and self._time_travel["hold"]
+        return self._keyboard_state_machine.shift_active or bool(hold and hold["big"])
+
     def time_travel_position(self):
         """The step on show, when each step of its day was taken, and which of them were saved."""
         tt = self._time_travel
@@ -1428,6 +1436,8 @@ class PurpleApp:
         if isinstance(action, NavigationAction):
             if action.direction in ("left", "right") and not action.is_repeat:
                 self._press_time_travel(action.direction, big=action.with_shift)
+        elif isinstance(action, ShiftAction) and (hold := self._time_travel["hold"]):
+            self._press_time_travel(hold["direction"], big=action.is_down, move=action.is_down)   # Shift mid-hold changes the pace
         elif isinstance(action, ControlAction) and action.is_down and not action.is_repeat:
             if action.action == "enter":
                 self._land_time_travel()

@@ -510,7 +510,8 @@ class TestTimeTravelTrack:
             for index, times, day, before, saved in cases:
                 runs = panels.track(times, index, saved, NOW, day and day[0], before, [NOW] if day else [])
                 bar = panels.TimeTravelBar(SimpleNamespace(_lit_arrow=None, time_travel_position=lambda: (index, times, saved),
-                                                           time_travel_track=lambda: (runs, bool(before), bool(day))))
+                                                           time_travel_track=lambda: (runs, bool(before), bool(day)),
+                                                           time_travel_fast=lambda: bool(saved)))
                 bar.draw(app.g, app._viewport_rect())
         run(scenario())
 
@@ -1086,6 +1087,26 @@ def test_a_plain_hold_steps_at_a_steady_pace_and_crosses_days(history, monkeypat
         for _ in range(4):
             _tick_after(app, 1.0)
         assert _shown(app) < ends[0] and app._time_travel["day"] is not app._timelines["art"]
+        app._cancel_time_travel()
+    run(scenario())
+
+
+def test_shift_pressed_during_a_hold_jumps_and_letting_it_go_steps_again(history, monkeypatch):
+    async def scenario():
+        from purplecomputer.keyboard import ShiftAction
+        app, ends = _travel(history, [[5], [6], [4, 9]])
+        _hold(app, monkeypatch, "left", 0, big=False)
+        at = _shown(app)
+        await app._dispatch_action(ShiftAction(is_down=True))
+        assert _shown(app) == ends[-2] and app._time_travel["hold"]["big"], "Shift going down jumps right away"
+        assert app.time_travel_fast()
+        _tick_after(app, 1.0)
+        assert _shown(app) == ends[-3] < at
+        await app._dispatch_action(ShiftAction(is_down=False))
+        assert _shown(app) == ends[-3] and not app._time_travel["hold"]["big"], "letting Shift go moves nothing"
+        assert not app.time_travel_fast()
+        _tick_after(app, 1 / panels.SCRUB_STEPS_S)
+        assert _shown(app) == ends[-3] - 1, "then the hold steps one at a time"
         app._cancel_time_travel()
     run(scenario())
 

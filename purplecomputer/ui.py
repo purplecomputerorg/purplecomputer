@@ -783,6 +783,10 @@ def keycap_size(g: Gfx, text: str, px: int) -> tuple:
     return w + round(px * 1.4), h + round(px * 0.56)
 
 
+def key_lip(px: int) -> int:
+    return max(2, round(px * 0.16))
+
+
 def draw_key(g: Gfx, text: str, px: int, x: int, y: int, anchor="midleft", fill=None, ink=None) -> pygame.Rect:
     """A solid keycap: the one look for a key the kid can press inside a room. It sits on a darker
     lip like a real key (and the printed guide card), so it never reads as the flat selection pill.
@@ -792,7 +796,7 @@ def draw_key(g: Gfx, text: str, px: int, x: int, y: int, anchor="midleft", fill=
     ink = ink or (P.TEXT if fill is None else P.SURFACE)
     key = pygame.Rect((0, 0), keycap_size(g, text, px))
     setattr(key, anchor, (x, y))
-    lip = max(2, round(px * 0.16))
+    lip = key_lip(px)
     key.y -= lip // 2
     if fill is None:
         _draw_glass_cap(g, key, lip, ink, px)

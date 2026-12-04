@@ -24,7 +24,7 @@ from .palette import get_key_color
 from .timeline import SESSION_GAP_S
 from . import color_wheel
 from .gfx import rgb
-from .ui import (AUTO, BACK, CODE_KEYS, DOWN, KEEP, LEFT, LOOP, RIGHT, STOP, TURN, UP, TextField, draw_bar, draw_key, draw_key_hint, draw_marked, key_hint_width,
+from .ui import (AUTO, BACK, CODE_KEYS, DOWN, KEEP, LEFT, LOOP, RIGHT, STOP, TURN, UP, TextField, draw_bar, draw_key, draw_key_hint, draw_marked, key_hint_width, key_lip,
                  keycap_size, marked_width)
 
 ROOM_KEYWORDS = {
@@ -723,7 +723,7 @@ class TimeTravelBar:
         when = "Now" if not newer else time_ago(times[index], time.time())
         if index in saved:
             when = f"{ICON_STAR}  Saved" + ("" if when == "Now" else f" {when.lower()}")
-        draw_key_hint(g, f"{{Shift}} {ICON_REWIND} fast {ICON_FAST_FORWARD}", g.vh(1.8), rect.x + pad + self._inset(g), cy)   # over the track, clear of its arrow key
+        self._draw_fast(g, rect.x + pad + self._inset(g), cy)   # over the track, clear of its arrow key
         g.draw_text(when, g.vh(2.6), rect.centerx, cy, "mono-heavy", P.TEXT, anchor="center")
         draw_key_hint(g, f"{{Enter}} {KEEP}    {{Esc}} {BACK}", g.vh(1.8), rect.right - pad, cy, anchor="midright")
         track = pygame.Rect(rect.x + pad, rect.y + g.vh(6.5), rect.w - 2 * pad, g.vh(3))   # its arrow keys clear the row above
@@ -734,6 +734,16 @@ class TimeTravelBar:
             if r.right < last_left - g.em(1) and r.x >= track.x:
                 g.draw_text(label, g.vh(1.7), r.x, r.y, "mono-bold" if here else "mono", P.MUTED if here else P.DIM)
                 last_left = r.x
+
+    def _draw_fast(self, g, x: int, cy: int):
+        """The Shift hint, on the selection plate while the arrows are going fast."""
+        hint, px, fast = f"{{Shift}} {ICON_REWIND} fast {ICON_FAST_FORWARD}", g.vh(1.8), self.app.time_travel_fast()
+        if fast:
+            lip, gap = key_lip(px), round(px * 0.2)   # the plate clears the keycap, lip and all, by `gap` above and below
+            plate = pygame.Rect(0, 0, key_hint_width(g, hint, px) + round(px * 1.4), keycap_size(g, "Shift", px)[1] + lip + 2 * gap)
+            plate.midleft = (x - round(px * 0.7), cy)
+            g.rect(P.PRIMARY, plate, radius=plate.h // 2)
+        draw_key_hint(g, hint, px, x, cy, P.ON_PRIMARY if fast else None, on=fast)
 
     def _inset(self, g) -> int:
         """From the track's edge to where its bar starts, past the arrow key."""

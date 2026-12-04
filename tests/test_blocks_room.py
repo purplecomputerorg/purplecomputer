@@ -865,6 +865,17 @@ def test_tapping_real_tab_turns_a_quarter_when_it_is_let_go():
     run(go())
 
 
+def test_mashing_tab_lands_on_the_side_it_counts_to_without_spinning_around_and_around():
+    async def go():
+        app, room = _blocks()
+        for taps in range(1, 11):
+            room.turn()
+            assert room._side == -taps % 4 and 0 <= room._look[0] - room._goal[0] < 360
+        _settle(room)
+        assert room._side == 2 and room._moving() is None
+    run(go())
+
+
 def test_real_tab_held_with_the_arrows_looks_around_and_then_does_not_turn():
     async def go():
         app, room = _blocks()

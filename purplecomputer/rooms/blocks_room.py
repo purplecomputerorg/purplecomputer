@@ -547,7 +547,9 @@ class BlocksRoom(Room):
     def turn(self):
         """A tap of Tab, here or in Time Travel: on to the floor's next side, straight on and at the
         resting tilt, so a tap always lands on a standard view however far the view was looked around."""
-        self._aim(yaw=90.0 * (self._quarters - 1), tilt=REST_TILT)      # clockwise, seen from above
+        yaw = 90.0 * (self._quarters - 1)                               # clockwise, seen from above
+        yaw += 360.0 * max(0, (self._look[0] - yaw) // 360)             # mashed taps: the same side, under one turn away
+        self._aim(yaw=yaw, tilt=REST_TILT)
 
     turn_view = turn      # what Tab does in Time Travel; Art's `turn` is its turtle's
 

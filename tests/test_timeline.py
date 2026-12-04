@@ -2,6 +2,7 @@
 Compression, the budget and migration: tests/test_timeline_tidy.py. Design: docs/plans/time-travel-history.md"""
 
 import json
+import random
 import time
 from types import SimpleNamespace
 
@@ -11,6 +12,8 @@ from purplecomputer import panels
 from purplecomputer import timeline as timeline_mod
 from purplecomputer.app import JUMP_TAG
 from purplecomputer.harness import make_app, press, run, type_text
+from purplecomputer.press import ARROWS, CONTROL_KEYS
+from purplecomputer.rooms import ROOM_NAMES
 from purplecomputer.timeline import RoomTimeline, day_files
 from tests.history import DAY, NOW, names, play, replay, walk
 
@@ -915,6 +918,93 @@ def test_blocks_can_still_be_turned_in_an_old_day(history):
         app._step_time_travel(-1)
         app._step_time_travel(-1)
         assert app._time_travel["day"] is not app._timelines["blocks"]
+        await press(app, "tab")
+        app._draw()
+        assert app._time_travel is not None
+        app._cancel_time_travel()
+    run(scenario())
+
+
+# --- any key, any room -----------------------------------------------------------
+
+_KEYS = ([(k, {}) for k in sorted(CONTROL_KEYS | ARROWS)] + [(k, {"is_repeat": True}) for k in sorted(CONTROL_KEYS | ARROWS)]
+         + [(k, {"shifted": True}) for k in sorted(ARROWS)] + [(k, {"shift_held": True, "ctrl_held": True}) for k in sorted(ARROWS)]
+         + [(k, {}) for k in ("a", "A", "7", "\\", "=", ".")])
+
+
+def _played(history, room, days=2):
+    """An app in `room` with a few steps on each of `days` days, the last of them today."""
+    app = make_app()
+    app._rooms_off.discard(room)
+    app.action_switch_room(room)
+
+    async def play():
+        for back in range(days - 1, -1, -1):
+            history.now = NOW - back * DAY - 3600
+            for ch in "pur":
+                await press(app, ch)
+                history.now += 5
+                app.timeline_capture_now(room)
+        history.now = NOW
+    return app, play
+
+
+def _settle(app):
+    """Draw, let a hold tick once, and leave Time Travel if the key did not."""
+    app._draw()
+    if app._time_travel and app._time_travel["hold"]:
+        app._scrub_tick()
+    app._draw()
+    if app._time_travel:
+        app._cancel_time_travel()
+    app._draw()
+
+
+@pytest.mark.parametrize("room", ROOM_NAMES)
+@pytest.mark.parametrize("back", [0, 2, 9])
+def test_every_key_is_safe_in_time_travel_in_every_room(history, room, back):
+    """`back` steps before now: 9 is in an older day. No key may raise, whatever the room does with it outside."""
+    async def scenario():
+        app, play = _played(history, room)
+        await play()
+        for key, kw in _KEYS:
+            app._start_time_travel()
+            if app._time_travel is None:
+                continue
+            for _ in range(back):
+                app._step_time_travel(-1)
+            await press(app, key, **kw)
+            _settle(app)
+    run(scenario())
+
+
+@pytest.mark.parametrize("room", ROOM_NAMES)
+def test_mashing_in_and_out_of_time_travel_never_raises(history, room):
+    async def scenario():
+        app, play = _played(history, room, days=3)
+        await play()
+        rnd = random.Random(room)
+        for n in range(400):
+            if app._time_travel is None and rnd.random() < 0.3:
+                app._start_time_travel()
+            key, kw = rnd.choice(_KEYS)
+            await press(app, key, **kw)
+            if app._time_travel and app._time_travel["hold"] and rnd.random() < 0.5:
+                app._scrub_tick()
+            history.now += rnd.choice([0, 1, 700])
+            if n % 20 == 0:
+                app._draw()
+        _settle(app)
+    run(scenario())
+
+
+@pytest.mark.parametrize("room", ["art", "music", "play", "write"])
+def test_tab_in_time_travel_does_nothing_outside_blocks(history, room):
+    async def scenario():
+        app = make_app()
+        app._rooms_off.discard(room)
+        app.action_switch_room(room)
+        app._start_time_travel()
         await press(app, "tab")
         app._draw()
         assert app._time_travel is not None

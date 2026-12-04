@@ -549,6 +549,8 @@ class BlocksRoom(Room):
         resting tilt, so a tap always lands on a standard view however far the view was looked around."""
         self._aim(yaw=90.0 * (self._quarters - 1), tilt=REST_TILT)      # clockwise, seen from above
 
+    turn_view = turn      # what Tab does in Time Travel; Art's `turn` is its turtle's
+
     def tour(self):
         """Once around to the front, smoothly rising to look down and dipping low on the way."""
         self._end_tour()

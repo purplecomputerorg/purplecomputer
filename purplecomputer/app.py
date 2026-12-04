@@ -1355,15 +1355,16 @@ class PurpleApp:
     def _step_time_travel(self, delta: int):
         self._show_step(self._time_travel["index"] + delta)
 
-    def _press_time_travel(self, direction: str):
-        """A tap moves one step. Held on, it rewinds (or fast-forwards) from slow to fast as far as the
-        first landmark, then goes from landmark to landmark until the arrow comes up."""
-        from .panels import SCRUB_HOLD_S
+    def _press_time_travel(self, direction: str, big=False):
+        """A tap moves one step, and held on it keeps stepping at a steady pace. With Shift (`big`) a tap
+        goes to the next landmark, and held on it goes from landmark to landmark."""
+        from .panels import SCRUB_HOLD_S, SCRUB_REST_S
         self._stop_scrub()
-        self._step_time_travel(-1 if direction == "left" else 1)
+        delta = -1 if direction == "left" else 1
+        (self._to_landmark if big else self._step_time_travel)(delta)
         now = time.monotonic()
-        self._time_travel["hold"] = {"direction": direction, "since": now + SCRUB_HOLD_S, "wait": now + SCRUB_HOLD_S, "jumps": 0,
-                                     "last": now, "carry": 0.0, "timer": self.timers.every(SCRUB_TICK_S, self._scrub_tick)}
+        self._time_travel["hold"] = {"direction": direction, "big": big, "wait": now + (SCRUB_REST_S if big else SCRUB_HOLD_S),
+                                     "jumps": 1, "last": now, "carry": 0.0, "timer": self.timers.every(SCRUB_TICK_S, self._scrub_tick)}
 
     def _stop_scrub(self):
         tt = self._time_travel
@@ -1372,7 +1373,7 @@ class PurpleApp:
             tt["hold"] = None
 
     def _scrub_tick(self):
-        from .panels import SCRUB_REST_MIN_S, SCRUB_REST_S, SCRUB_REST_SHRINK
+        from .panels import SCRUB_REST_MIN_S, SCRUB_REST_S, SCRUB_REST_SHRINK, SCRUB_STEPS_S
         tt, now = self._time_travel, time.monotonic()
         hold = tt["hold"]
         if hold["direction"] not in self._keyboard_state_machine.all_held_arrows():
@@ -1381,28 +1382,15 @@ class PurpleApp:
         if now < hold["wait"]:
             return
         delta = -1 if hold["direction"] == "left" else 1
-        if hold["jumps"]:
+        if hold["big"]:
             self._to_landmark(delta)
-        elif not self._scrub_steps(delta, now - hold["since"], dt):
+            hold["wait"] = now + max(SCRUB_REST_MIN_S, SCRUB_REST_S * SCRUB_REST_SHRINK ** hold["jumps"])
+            hold["jumps"] += 1
             return
-        hold["wait"] = now + max(SCRUB_REST_MIN_S, SCRUB_REST_S * SCRUB_REST_SHRINK ** hold["jumps"])
-        hold["jumps"] += 1
-        hold["carry"] = 0.0
-
-    def _scrub_steps(self, delta: int, held_s: float, dt: float) -> bool:
-        """Step through the day on show at the hold's speed. True once that reaches a landmark."""
-        from .panels import scrub_rate
-        tt = self._time_travel
-        hold, index, day = tt["hold"], tt["index"], tt["day"]
-        begin, end, _ = next(run for run in tt["sessions"] if run[0] <= index < run[1])
-        hold["carry"] += scrub_rate(held_s, end - begin) * dt
-        target, hold["carry"] = index + delta * int(hold["carry"]), hold["carry"] % 1
-        rests = [m for m in tt["landmarks"] if 0 < (m - index) * delta <= (target - index) * delta]
-        if rests:
-            target = min(rests, key=lambda m: abs(m - index))
-        if target != index:
-            self._show_step(target)
-        return bool(rests) or (delta < 0 and tt["day"] is not day)    # how an older day ended is a landmark too
+        hold["carry"] += SCRUB_STEPS_S * dt
+        steps, hold["carry"] = int(hold["carry"]), hold["carry"] % 1
+        if steps:
+            self._step_time_travel(delta * steps)
 
     def _to_landmark(self, delta: int):
         tt = self._time_travel
@@ -1438,7 +1426,7 @@ class PurpleApp:
             return False
         if isinstance(action, NavigationAction):
             if action.direction in ("left", "right") and not action.is_repeat:
-                self._press_time_travel(action.direction)
+                self._press_time_travel(action.direction, big=action.with_shift)
         elif isinstance(action, ControlAction) and action.is_down and not action.is_repeat:
             if action.action == "enter":
                 self._land_time_travel()
@@ -2020,7 +2008,7 @@ class PurpleApp:
 
     def arrow_chip_hint(self) -> str:
         """The room's arrow hint for its header row; the code panel says its own under its input."""
-        return "" if self._littles_mode or self._code_panel_active else self.room.arrow_hint()
+        return "" if self._littles_mode or self._code_panel_active or self._time_travel else self.room.arrow_hint()
 
     def _draw_arrow_chip(self):
         if (row := self.room.header_row) and (hint := self.arrow_chip_hint()):

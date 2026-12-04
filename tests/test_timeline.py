@@ -498,12 +498,6 @@ class TestTimeTravelTrack:
         assert panels.landmarks(runs, [17], start=False) == [17, 39, 45]
         assert panels.landmarks(runs, [0], start=False) == [0, 39, 45]
 
-    def test_scrub_starts_slow_doubles_and_caps_at_one_session_crossing(self):
-        assert panels.scrub_rate(0, 1000) == panels.SCRUB_SLOW
-        assert panels.scrub_rate(panels.SCRUB_DOUBLE_S, 1000) == 2 * panels.SCRUB_SLOW
-        assert panels.scrub_rate(60, 1000) == 1000 / panels.SCRUB_CROSS_S
-        assert panels.scrub_rate(60, 2) == panels.SCRUB_SLOW
-
     @pytest.mark.parametrize("size", [(640, 400), (1024, 600), (1920, 1080)])
     def test_draws_any_history(self, size):
         async def scenario():
@@ -512,7 +506,7 @@ class TestTimeTravelTrack:
                      (1, [NOW - 30 * DAY] * 3, [NOW - 40 * DAY], [NOW - i * DAY for i in range(90)], [1, 2])]
             for index, times, day, before, saved in cases:
                 runs = panels.track(times, index, saved, NOW, day and day[0], before, [NOW] if day else [])
-                bar = panels.TimeTravelBar(SimpleNamespace(time_travel_position=lambda: (index, times, saved),
+                bar = panels.TimeTravelBar(SimpleNamespace(_lit_arrow=None, time_travel_position=lambda: (index, times, saved),
                                                            time_travel_track=lambda: (runs, bool(before), bool(day))))
                 bar.draw(app.g, app._viewport_rect())
         run(scenario())
@@ -745,16 +739,17 @@ def _held(app, monkeypatch, arrows):
 
 
 def _tick_after(app, seconds):
-    """Run one scrub tick as if the arrow had been held long and `seconds` passed since the last tick."""
+    """Run one scrub tick with any rest already over and `seconds` passed since the last tick."""
     hold, now = app._time_travel["hold"], time.monotonic()
-    hold["since"], hold["wait"], hold["last"] = now - 60, min(hold["wait"], now), now - seconds
+    hold["wait"], hold["last"] = min(hold["wait"], now), now - seconds
     app._scrub_tick()
 
 
-def _hold(app, monkeypatch, direction, ticks, seconds=1.0):
-    """Press and hold an arrow for `ticks` ticks with every rest already over: the picture after each."""
+def _hold(app, monkeypatch, direction, ticks, seconds=1.0, big=True):
+    """Press and hold an arrow (with Shift unless `big` is off) for `ticks` ticks with every rest already over:
+    the picture after each."""
     _held(app, monkeypatch, {direction})
-    app._press_time_travel(direction)
+    app._press_time_travel(direction, big)
     seen = [_shown(app)]
     for _ in range(ticks):
         _tick_after(app, seconds)
@@ -947,8 +942,8 @@ def test_a_hold_rests_between_moves_and_the_rest_shrinks_to_a_floor(history, mon
     async def scenario():
         app, ends = _travel(history, [[2]] * 14 + [[20]])
         _held(app, monkeypatch, {"left"})
-        app._press_time_travel("left")
-        rests = []
+        app._press_time_travel("left", big=True)
+        rests = [round(app._time_travel["hold"]["wait"] - time.monotonic(), 2)]
         for _ in range(13):
             _tick_after(app, 1.0)
             shown = _shown(app)
@@ -978,26 +973,43 @@ def test_holding_right_from_an_old_day_comes_back_landmark_by_landmark_and_stops
             app._step_time_travel(-1)
         assert _shown(app) == 0
         seen = _hold(app, monkeypatch, "right", 8)
-        assert seen[0] == 1 and seen[1] == ends[0]
-        assert seen[2:] == [ends[1], ends[2], ends[3], ends[4], ends[4], ends[4], ends[4]]
+        assert seen == [ends[0], ends[1], ends[2], ends[3], ends[4], ends[4], ends[4], ends[4], ends[4]]
         assert app._time_travel["day"] is app._timelines["art"]
         app._cancel_time_travel()
     run(scenario())
 
 
-def test_letting_go_and_holding_again_plays_the_steps_again(history, monkeypatch):
+def test_a_plain_hold_steps_at_a_steady_pace_and_crosses_days(history, monkeypatch):
     async def scenario():
-        app, ends = _travel(history, [[40], [40], [5]])
-        _hold(app, monkeypatch, "left", 2)
-        assert _shown(app) == ends[0]
-        app._stop_scrub()
-        app._press_time_travel("left")
+        app, ends = _travel(history, [[6], [40]])
         _held(app, monkeypatch, {"left"})
-        hold = app._time_travel["hold"]
-        hold["wait"] = hold["since"] = hold["last"] = time.monotonic() - 0.2
-        hold["last"] -= 0.5
+        app._press_time_travel("left")
+        assert _shown(app) == ends[-1]
         app._scrub_tick()
-        assert 0 < _shown(app) < ends[0] - 1, "a fresh hold steps through the session, it does not jump"
+        assert _shown(app) == ends[-1], "a tap's worth of time is still one step"
+        seen = []
+        for _ in range(3):
+            _tick_after(app, 1.0)
+            seen.append(_shown(app))
+        step = round(panels.SCRUB_STEPS_S)
+        assert seen == [ends[-1] - step, ends[-1] - 2 * step, ends[-1] - 3 * step], "no speeding up, no resting on landmarks"
+        for _ in range(4):
+            _tick_after(app, 1.0)
+        assert _shown(app) < ends[0] and app._time_travel["day"] is not app._timelines["art"]
+        app._cancel_time_travel()
+    run(scenario())
+
+
+def test_shift_with_an_arrow_jumps_and_a_plain_arrow_steps(history):
+    async def scenario():
+        app, ends = _travel(history, [[5], [6, 9]])
+        await press(app, "left", shifted=True)
+        await press(app, "left", shift_held=True)
+        app._stop_scrub()
+        assert _shown(app) == ends[-2], "each Shift press is one landmark"
+        await press(app, "left")
+        app._stop_scrub()
+        assert _shown(app) == ends[-2] - 1
         app._cancel_time_travel()
     run(scenario())
 

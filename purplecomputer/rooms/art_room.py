@@ -1009,4 +1009,4 @@ class ArtRoom(Room):
             return None
         icon = self._tips.get_or(("icon", r.h, self._last_key_color, self._lift), lambda: _brush_icon(r.h, self._last_key_color, self._lift)) if self._paint_mode else None
         return draw_mode_switch(g, r, tuple(pic for _, pic, _ in MODES), 0 if self._paint_mode else 1, self.brush_color,
-                                icon, wheel_chip(self), reserve=self.header_reserve(g))
+                                icon, wheel_chip(self), reserve=self.header_reserve(g), live=not self.app._time_travel)

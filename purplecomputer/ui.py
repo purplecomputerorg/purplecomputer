@@ -940,13 +940,15 @@ def _switch_widths(g: Gfx, px: int, key_name: str, labels: tuple) -> tuple:
     return widths, keycap_size(g, key_name, px)[0] + (px // 2) * len(labels) + sum(widths)
 
 
-def _draw_switch(g: Gfx, px: int, right: int, cy: int, key_name: str, labels: tuple, active: int) -> pygame.Rect:
+def _draw_switch(g: Gfx, px: int, right: int, cy: int, key_name: str, labels: tuple, active: int, live=True) -> pygame.Rect:
     """'[key] One Two' in one pill, the active label on the selection plate; a picture label
-    off the plate is dimmed, unless it is the only one."""
+    off the plate is dimmed, unless it is the only one. Not `live`: the pill holds the labels alone, where
+    they always are, and the rect returned still spans the key's place so nothing beside it moves."""
     gap = px // 2
     widths, content = _switch_widths(g, px, key_name, labels)
-    pill, pad = header_pill(g, px, content, right, cy, False)
-    x = draw_key(g, key_name, px, pill.x + pad, cy).right + gap
+    key_w = 0 if live else keycap_size(g, key_name, px)[0] + gap
+    pill, pad = header_pill(g, px, content - key_w, right, cy, False)
+    x = pill.x + pad if key_w else draw_key(g, key_name, px, pill.x + pad, cy).right + gap
     for i, (label, w) in enumerate(zip(labels, widths)):
         pic = _switch_picture(g, px, label)
         if not pic:
@@ -959,7 +961,7 @@ def _draw_switch(g: Gfx, px: int, right: int, cy: int, key_name: str, labels: tu
         if pic:
             g.surface.blit(pic, pic.get_rect(center=(x + w // 2, cy)))
         x += w + gap
-    return pill
+    return pygame.Rect(pill.x - key_w, pill.y, pill.w + key_w, pill.h)
 
 
 def _draw_stepper(g: Gfx, px: int, right: int, cy: int, key_name: str, active: int, marks: tuple) -> pygame.Rect:
@@ -1032,7 +1034,7 @@ def arrow_chip_width(g: Gfx, text: str) -> int:
 
 def draw_mode_switch(g: Gfx, r: pygame.Rect, labels: tuple, active: int, swatch: str | None = None,
                      icon=None, wheel: str | None = None, chips: tuple = (), also: tuple = (), after: tuple = (),
-                     reserve: int = 0):
+                     reserve: int = 0, live=True):
     """The room's header: the Tab switch starting at the middle, the brush
     swatch (or an icon standing in for it) left of it, then key chips further
     left: '[\\] (color wheel)' when wheel (from color_wheel.chip) is set, and each of
@@ -1042,7 +1044,8 @@ def draw_mode_switch(g: Gfx, r: pygame.Rect, labels: tuple, active: int, swatch:
     room swaps its chips. `after` = (key, picture, on) is a chip right of the switch
     for what else Tab does, lit while that is on. Slides left, if it must, to keep clear
     of the `reserve` px at r's right end. Returns the color bar's row: r from its left edge
-    to the color wheel chip's right, or None without the chip."""
+    to the color wheel chip's right, or None without the chip. Not `live`: Tab does nothing just now,
+    so its key is left out and nothing else moves."""
     px = header_px(g)
     if wheel:
         from .color_wheel import OPEN_KEY, disc
@@ -1052,15 +1055,15 @@ def draw_mode_switch(g: Gfx, r: pygame.Rect, labels: tuple, active: int, swatch:
         spans = [_draw_mode_switch_at(g, px, start, r.centery, labels, active, swatch, icon, c, after) for c in (chips, *also)]
     left, right = min(s[0].x for s in spans), max(s[1] for s in spans)
     shift = max(0, r.x - left) or -max(0, right - (r.right - reserve))
-    first = _draw_mode_switch_at(g, px, start + shift, r.centery, labels, active, swatch, icon, chips, after)[0]
+    first = _draw_mode_switch_at(g, px, start + shift, r.centery, labels, active, swatch, icon, chips, after, live)[0]
     return pygame.Rect(r.x, r.y, first.right - r.x, r.h) if wheel else None
 
 
-def _draw_mode_switch_at(g: Gfx, px: int, start: int, cy: int, labels, active, swatch, icon, chips, after=()) -> tuple:
+def _draw_mode_switch_at(g: Gfx, px: int, start: int, cy: int, labels, active, swatch, icon, chips, after=(), live=True) -> tuple:
     """Draws the header with the Tab switch at start; returns its leftmost piece and its right edge."""
     gap = round(px * 1.2)
     piece = _draw_switch(g, px, start + _switch_widths(g, px, "Tab", labels)[1] + 2 * round(px * 0.35), cy, "Tab", labels,
-                         active)
+                         active, live)
     right = piece.right
     if after:
         key, picture, on = after

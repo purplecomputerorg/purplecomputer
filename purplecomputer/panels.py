@@ -24,7 +24,7 @@ from .palette import get_key_color
 from .timeline import SESSION_GAP_S
 from . import color_wheel
 from .gfx import rgb
-from .ui import (AUTO, BACK, CODE_KEYS, DOWN, KEEP, LEFT, LOOP, RIGHT, STOP, TURN, UP, TextField, draw_bar, draw_key_hint, draw_marked, key_hint_width,
+from .ui import (AUTO, BACK, CODE_KEYS, DOWN, KEEP, LEFT, LOOP, RIGHT, STOP, TURN, UP, TextField, draw_bar, draw_key, draw_key_hint, draw_marked, key_hint_width,
                  keycap_size, marked_width)
 
 ROOM_KEYWORDS = {
@@ -223,14 +223,15 @@ _DEFAULT_COLORS = ['red', 'green', 'blue', 'yellow', 'purple']
 _MAX_CONTEXT_RESULTS = 7
 ICON_STAR = "\U000F04CE"  # nf-md-star
 ICON_TIME_TRAVEL = "\U000F02DA"  # nf-md-history
+ICON_REWIND = "\U000F045F"  # nf-md-rewind
+ICON_FAST_FORWARD = "\U000F0211"  # nf-md-fast_forward
 MAX_STRETCHES = 7
-SCRUB_HOLD_S = 0.35       # an arrow held this long in Time Travel starts rewinding (or fast-forwarding)
-SCRUB_SLOW = 6.0          # steps a second when a hold starts,
-SCRUB_DOUBLE_S = 0.4      # doubling this often,
-SCRUB_CROSS_S = 1.0       # up to crossing a whole session in this long
-SCRUB_REST_S = 0.6        # a held arrow rests this long on its first landmark,
+ARROW_KEY_VH = 2.1         # the arrow keys at the ends of Time Travel's track
+SCRUB_HOLD_S = 0.35       # an arrow held this long in Time Travel starts stepping on its own,
+SCRUB_STEPS_S = 8.0       # this many steps a second: quick enough to watch a picture undraw, slow enough to stop on one
+SCRUB_REST_S = 0.7        # with Shift, a held arrow rests this long on its first landmark,
 SCRUB_REST_SHRINK = 0.85  # this much shorter on each one after,
-SCRUB_REST_MIN_S = 0.25   # down to this
+SCRUB_REST_MIN_S = 0.35   # down to this: long enough to see each picture
 
 
 def keyword_autocomplete(room: str, letters=lambda: False):
@@ -722,10 +723,10 @@ class TimeTravelBar:
         when = "Now" if not newer else time_ago(times[index], time.time())
         if index in saved:
             when = f"{ICON_STAR}  Saved" + ("" if when == "Now" else f" {when.lower()}")
-        g.draw_text(f"Hold to go fast  {LEFT} {RIGHT}", g.vh(1.8), rect.x + pad, cy, "mono", P.MUTED, anchor="midleft")
+        draw_key_hint(g, f"{{Shift}} {ICON_REWIND} fast {ICON_FAST_FORWARD}", g.vh(1.8), rect.x + pad + self._inset(g), cy)   # over the track, clear of its arrow key
         g.draw_text(when, g.vh(2.6), rect.centerx, cy, "mono-heavy", P.TEXT, anchor="center")
         draw_key_hint(g, f"{{Enter}} {KEEP}    {{Esc}} {BACK}", g.vh(1.8), rect.right - pad, cy, anchor="midright")
-        track = pygame.Rect(rect.x + pad, rect.y + g.vh(5.2), rect.w - 2 * pad, g.vh(3))
+        track = pygame.Rect(rect.x + pad, rect.y + g.vh(6.5), rect.w - 2 * pad, g.vh(3))   # its arrow keys clear the row above
         labels = self._draw_track(g, track, runs, older, newer)
         last_left = track.right
         for label, left, right, here in reversed(labels):   # newest first, so Today always fits
@@ -734,15 +735,19 @@ class TimeTravelBar:
                 g.draw_text(label, g.vh(1.7), r.x, r.y, "mono-bold" if here else "mono", P.MUTED if here else P.DIM)
                 last_left = r.x
 
+    def _inset(self, g) -> int:
+        """From the track's edge to where its bar starts, past the arrow key."""
+        return keycap_size(g, LEFT, g.vh(ARROW_KEY_VH))[0] + g.em(1.2)
+
     def _draw_track(self, g, track, runs, older, newer) -> list:
-        """The arrows, stretches, stars and knob, drawn big and scaled down smooth.
+        """The stretches, stars and knob, drawn big and scaled down smooth, with the arrow keys that travel at
+        its ends: dim when there is nothing that way, filled while pressed.
         Returns each stretch's (label, left, right, holds the knob) span."""
-        k = 3
+        k, key_px = 3, g.vh(ARROW_KEY_VH)
         surf = pygame.Surface((track.w * k, track.h * k), pygame.SRCALPHA)
-        cy, a, bar, knob = track.h * k // 2, g.vh(1) * k, g.vh(0.9) * k, g.vh(1.25) * k
-        for d, x, on in ((-1, a, older), (1, track.w * k - a, newer)):
-            pygame.draw.polygon(surf, rgb(P.ACCENT if on else P.FIELD), [(x + d * a, cy), (x - d * a * 0.7, cy - a), (x - d * a * 0.7, cy + a)])
-        x0, x1 = 2 * a + g.em(1.5) * k, track.w * k - 2 * a - g.em(1.5) * k
+        cy, bar, knob = track.h * k // 2, g.vh(0.9) * k, g.vh(1.25) * k
+        inset = self._inset(g) * k
+        x0, x1 = inset, track.w * k - inset
         gap = g.em(1.2) * k
         unit = (x1 - x0 - gap * (len(runs) - 1)) / sum(w for _, w, _, _ in runs)
         x, knob_x, days, stars, reached = x0, x0, [], [], False
@@ -763,6 +768,9 @@ class TimeTravelBar:
         pygame.draw.circle(surf, rgb(P.ON_PRIMARY), (knob_x, cy), knob + k * 2)
         pygame.draw.circle(surf, rgb(P.TEXT), (knob_x, cy), knob)
         g.surface.blit(pygame.transform.smoothscale(surf, track.size), track)
+        for name, glyph, x, anchor, on in (("left", LEFT, track.x, "midleft", older), ("right", RIGHT, track.right, "midright", newer)):
+            lit = self.app._lit_arrow == name
+            draw_key(g, glyph, key_px, x, track.centery, anchor, P.PRIMARY if lit else None, P.ON_PRIMARY if lit else P.TEXT if on else P.DIM)
         return [(label, track.x + left, track.x + right, here) for label, left, right, here in days]
 
 
@@ -843,10 +851,3 @@ def track(times, index, saved, now, day=None, before=(), after=()) -> list:
 def landmarks(runs, more=(), start=True) -> list:
     """Where a held arrow rests: how each of the sessions `runs` ended, `more`, and (`start`) the very first step."""
     return sorted({*([0] if start else []), *more, *(end - 1 for _, end, _ in runs)})
-
-
-def scrub_rate(held_s: float, session_steps: int) -> float:
-    """Steps a second for an arrow held this long: slow at first so a short hold is precise,
-    doubling until it would cross the whole session in SCRUB_CROSS_S."""
-    top = max(SCRUB_SLOW, session_steps / SCRUB_CROSS_S)
-    return min(top, SCRUB_SLOW * 2 ** (held_s / SCRUB_DOUBLE_S))

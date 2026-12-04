@@ -258,10 +258,10 @@ def hold(h: History, days: int = 90, minutes: float = 20) -> dict:
             start = time.perf_counter()
             app._start_time_travel()
             out["open Time Travel (ms)"] = (time.perf_counter() - start) * 1000
-            app._press_time_travel("left")
+            app._press_time_travel("left", big=True)
             while app._time_travel["before"] or app._time_travel["index"]:
                 held = app._time_travel["hold"]
-                held["since"], held["wait"], held["last"] = time.monotonic() - 60, 0, time.monotonic() - 1
+                held["wait"], held["last"] = 0, time.monotonic() - 1
                 start = time.perf_counter()
                 app._scrub_tick()
                 app._draw()

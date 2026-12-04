@@ -473,8 +473,10 @@ class PlayRoom(Room):
         box = self.field.draw_boxed(g, x, bottom - em(0.9) - round(line_px * 1.9), width, line_px, "Type",
                                     ideas=ideas, arrow=ICON_VOLUME_HIGH if talks else "→")
         picks = self._picks_markup()
-        self.field.draw_sub(g, box.x + round(line_px * 0.55), bottom, sub_px, "{Enter} go" if self.field.value.strip() else "",
-                            "{Tab} quiet" if talks else "{Tab} say it", hint=(picks, "") if picks else None)
+        keys = ("{Enter} go" if self.field.value.strip() else "", "{Tab} quiet" if talks else "{Tab} say it")
+        if self.app._time_travel:       # Enter keeps the moment there, and Tab does nothing
+            keys = ()
+        self.field.draw_sub(g, box.x + round(line_px * 0.55), bottom, sub_px, *keys, hint=(picks, "") if picks else None)
         top_limit = self.header_band(g, rect).bottom + em(0.5)
         base = box.y - em(1)
         viewport = base - top_limit

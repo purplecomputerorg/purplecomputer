@@ -49,13 +49,13 @@ What that decided:
 
 **Time Travel views one file at a time.** It starts on the live timeline. Stepping left past the first step opens the previous file read-only at its last step; stepping right past the end opens the next. Sessions, landmarks and stars are computed for the file on view with the code that exists. Memory is bounded to one day plus the live one. The track's stretches come from the dates in the file names; the stretch on view is drawn from its own steps as now, the others at a fixed width.
 
-**Holding an arrow jumps between big moments.** The big moments are the landmarks that exist now: the end of each play session (`SESSION_GAP_S`), each saved step, and the step before each `JUMP_TAG` (a clear, an opened save, a Time Travel landing), plus the very first step.
+**Shift with an arrow jumps between big moments.** The big moments are the landmarks that exist now: the end of each play session (`SESSION_GAP_S`), each saved step, and the step before each `JUMP_TAG` (a clear, an opened save, a Time Travel landing), plus the very first step.
 
-1. A hold steps back as now (`scrub_rate`) until its first landmark, and rests there. What was just drawn still rewinds like undo.
-2. From then on the same hold goes straight from landmark to landmark, across files, without playing the steps between.
-3. The rest starts at `SCRUB_REST_S` (0.6 s) and shortens the longer the arrow is held, down to `SCRUB_REST_MIN_S` (0.25 s, a guess to tune by watching kids).
+- A tap is one step. A plain hold keeps stepping at `SCRUB_STEPS_S` (8 a second) with no speeding up and no jumps, across files: a kid leaning on an arrow watches the picture undraw and never loses their place.
+- Shift and a tap goes to the next landmark. A tap of Shift first (sticky Shift) counts, and lasts for that one press and its whole hold.
+- Shift and a hold goes from landmark to landmark, across files. It rests `SCRUB_REST_S` (0.7 s) on the first and less on each one after, down to `SCRUB_REST_MIN_S` (0.35 s). The numbers are guesses to tune by watching kids.
 
-The rule is the same in both directions. A tap is always one step. Letting go and holding again plays steps once more, which is how a kid watches an older session being drawn. Rough reach: 150 to 300 landmarks in two months of regular play, so 40 to 80 seconds of holding.
+The first build had a plain hold speed up and then jump; on a laptop that read as too fast for a kid, so the jumps moved behind Shift. The bar's hint names it. Rough reach: 150 to 300 landmarks in two months of regular play, so about one to two minutes of holding with Shift.
 
 **Tidy, once after startup, off the main thread.** It only touches files that are not a room's newest, so play never waits on it and never races it. Over every kid's and room's history:
 
@@ -253,16 +253,15 @@ All of this runs headless in `tests/` with `tmp_path` and a patched clock (`time
 - Files with backwards dates do not reorder the track or crash it.
 - Renders at the smallest supported screen size (headless preview) without overlap.
 
-### Holding an arrow
+### Holding an arrow, with and without Shift
 
-- A hold steps back to the first landmark and rests there, as now.
-- After that first rest, each move lands exactly on the next landmark: no step between two landmarks is ever shown.
-- The rest shortens with hold time and never goes below `SCRUB_REST_MIN_S`.
-- A hold crosses file boundaries and keeps landing on landmarks in the older file.
+- A plain hold steps at a steady pace, never rests on a landmark, and crosses file boundaries.
+- With Shift, each press and each move of a hold lands exactly on the next landmark: no step between two landmarks is ever shown.
+- The Shift hold's rest shortens with each move and never goes below `SCRUB_REST_MIN_S`.
+- A Shift hold crosses file boundaries and keeps landing on landmarks in the older file.
 - Landmarks on both sides of a boundary (yesterday's last step, today's first) do not make the hold stall or rest twice on the same picture.
-- Holding right from an old file returns landmark by landmark and stops at now.
-- Letting go and holding again steps through the session it is in before jumping.
-- A tap always moves one step, in old files too.
+- Holding right with Shift from an old file returns landmark by landmark and stops at now.
+- A plain tap always moves one step, in old files too.
 - Key repeats do not add steps while a hold drives (existing test, kept).
 - A file with one step, and a history with one landmark, do not divide by zero or spin.
 - Holding left at the oldest step and right at now stop cleanly.

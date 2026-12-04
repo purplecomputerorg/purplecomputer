@@ -1300,8 +1300,9 @@ class MusicRoom(Room):
             draw_lone_stepper(g, rect.centerx, self.header_band(g, rect).centery, *self._header_chips()[0])
             return
         draw_mode_switch(g, self.header_band(g, rect), ("modes/notes.png", ABC_PICTURE), 1 if self.letters_mode else 0,
-                         chips=self._header_chips(),
-                         also=(self._header_chips(not self.letters_mode),), reserve=self.header_reserve(g))
+                         chips=() if self.app._time_travel else self._header_chips(),   # Enter keeps the moment there
+                         also=(self._header_chips(not self.letters_mode),), reserve=self.header_reserve(g),
+                         live=not self.app._time_travel)
 
     def _header_chips(self, letters: bool | None = None) -> tuple:
         """Enter steps through instruments, shown by their pictures, or in Letters, names and sounds."""

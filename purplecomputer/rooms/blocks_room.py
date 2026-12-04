@@ -853,6 +853,8 @@ class BlocksRoom(Room):
         g.set_clip(None)
 
     def _guide_spots(self) -> dict:
+        if self.app._time_travel:       # the arrows travel there, so the guide's keys would mislead
+            return {}
         return columns(self._composed.get_size(), self.code_panel is not None, self.app.g.vw(MIN_W), ROOF, TILTS)
 
     def _lit_row(self):
@@ -1206,6 +1208,8 @@ class BlocksRoom(Room):
     def _draw_arrow_keys(self, g, surf, painter, x, z, world: bool = False):
         """Each arrow's key lying flat beside the waiting block in faint glass, its arrow upright on it as
         printed on the real key."""
+        if self.app._time_travel:       # the arrows travel there
+            return
         cam, cell = painter.cam, painter.cam.cell(x, HOVER, z)
 
         def draw(layer, big):

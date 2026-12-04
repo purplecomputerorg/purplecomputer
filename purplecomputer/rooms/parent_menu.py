@@ -470,7 +470,7 @@ class InstallConfirmScreen(Picker):
     escape_value = False
 
     async def handle(self, action):
-        if isinstance(action, CharacterAction):
+        if isinstance(action, CharacterAction) and not action.is_repeat:
             return self.close(False)
         await super().handle(action)
 
@@ -497,7 +497,20 @@ class ReinstallConfirmScreen(_UpdateScreen):
             self.close(value)
 
 
-class InstallOverScreen(ReinstallConfirmScreen):
+class _QuietAtFirst:
+    """Opened by a keypress on the welcome screen: a second quick press, or that key repeating, doesn't answer it."""
+    QUIET_S = 1.0
+
+    def on_open(self):
+        super().on_open()
+        self._quiet_until = time.monotonic() + self.QUIET_S
+
+    async def handle(self, action):
+        if time.monotonic() >= self._quiet_until:
+            await super().handle(action)
+
+
+class InstallOverScreen(_QuietAtFirst, ReinstallConfirmScreen):
     """After the live welcome screen, on a laptop that already has Purple."""
     title = "Update Purple on this laptop?"
     OPTIONS = [("keep", "Update and keep everything"), ("fresh", "Update and start fresh"),
@@ -513,7 +526,7 @@ class EmptyUpdateScreen(_UpdateScreen):
     default_selected = 0
 
 
-class EmptyInstallOverScreen(EmptyUpdateScreen):
+class EmptyInstallOverScreen(_QuietAtFirst, EmptyUpdateScreen):
     title = InstallOverScreen.title
     OPTIONS = [(True, "Update"), (False, "Just play for now")]
     default_selected = 1

@@ -12,6 +12,7 @@ import pytest
 
 from purplecomputer import old_install, settings
 from purplecomputer.audio import snap_volume
+from purplecomputer.keyboard import CharacterAction
 from purplecomputer.harness import make_app, press, run, type_text
 from purplecomputer.rooms import parent_menu as pm
 from purplecomputer.rooms import sleep_screen
@@ -28,6 +29,7 @@ def laptop(tmp_path, monkeypatch):
     monkeypatch.setattr(old_install, "KEEP_DIR", tmp_path / "keep")
     monkeypatch.setattr(old_install, "_result", old_install.NONE)
     monkeypatch.setattr(pm, "is_live_boot", lambda: True)
+    monkeypatch.setattr(pm._QuietAtFirst, "QUIET_S", 0)
     (tmp_path / "keep/config").mkdir(parents=True)
     (tmp_path / "keep/config/settings.json").write_text(
         json.dumps({"parent_pin": "2222", "littles_mode": "art", "kid_letters": True}))
@@ -374,6 +376,27 @@ def test_what_install_sh_prints_is_what_the_app_reads(monkeypatch, tmp_path, kwa
     monkeypatch.setattr(old_install, "PAYLOAD_PATH", tmp_path)
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, out, ""))
     assert old_install._run() == result
+
+
+@pytest.mark.parametrize("state", ["found", "empty"])
+@pytest.mark.parametrize("second", ["a", "enter", "space", "escape"])
+def test_a_second_quick_key_on_the_welcome_screen_does_not_answer_the_popup(monkeypatch, state, second):
+    found(monkeypatch, state)
+    monkeypatch.setattr(pm._QuietAtFirst, "QUIET_S", 0.05)
+
+    async def go():
+        app = make_app()
+        app.push(LiveBootSplash(app))
+        await press(app, "a")
+        popup = app.top
+        await press(app, second)
+        assert app.top is popup
+        await asyncio.sleep(0.06)
+        await app._dispatch_action(CharacterAction(char="a", is_repeat=True))  # the first key, still held
+        assert app.top is popup
+        await press(app, "a")
+        assert app.top is None
+    run(go())
 
 
 def slow_probe(monkeypatch, done, result=("found", NAME)):

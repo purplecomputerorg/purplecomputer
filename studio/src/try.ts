@@ -149,29 +149,39 @@ const TYPE_MS = 120;
 
 // Keys that paint a picture from where the brush is: arrows over to each square, then its letter.
 // A letter moves the brush one right, and up or down right after one goes from under the square it painted.
-function paint(rows: string[]): string[] {
+// written goes over the paint as letters, a few beats apart so they read: Tab to write, Tab back to paint.
+function paint(rows: string[], written: string[] = []): string[] {
   const keys: string[] = [];
   let [cx, cy, stamped] = [0, 0, false];
-  rows.forEach((row, y) => [...row].forEach((c, x) => {
+  const stamp = (layer: string[], beats = 0) => layer.forEach((row, y) => [...row].forEach((c, x) => {
     if (c === ".") return;
     if (y !== cy && stamped) cx--;
-    keys.push(...repeat(y - cy, y > cy ? "down" : "up"), ...repeat(x - cx, x > cx ? "right" : "left"), c);
+    keys.push(...repeat(y - cy, y > cy ? "down" : "up"), ...repeat(x - cx, x > cx ? "right" : "left"), ...repeat(beats, "_"), c);
     [cx, cy, stamped] = [x + 1, y, true];
   }));
-  return keys;
+  stamp(rows);
+  if (!written.length) return keys;
+  keys.push("_", "tab");
+  stamped = false;
+  stamp(written, 3);
+  return [...keys, "_", "tab"];
 }
 
-const HEART = [".ee...ee.", "errr.rrre", "rrrrrrrrr", "ttttttttt", ".ttttttt.", "..yyyyy..", "...uuu...", "....i...."];
+const HEART = [
+  "..ee....ee..", ".errr..rrre.", "rrrrrrrrrrrr", "tttttttttttt", "tttttttttttt",
+  ".yyyyyyyyyy.", "..yyyyyyyy..", "...uuuuuu...", "....uuuu....", ".....ii.....",
+];
+const LOVE = [...repeat(4, ""), ".I.love.you"];
 // Art's brush starts in the top corner; until someone has painted, the heart goes in the middle.
 let artUsed = false;
 addEventListener(KEY_EVENT, () => { if (stage.live.place.room === "art") artUsed = true; });
 
 const STORY = "Once upon a time, a purple cat found a tiny door.\nBehind it was a room full of stars.\n";
 // Each room's demos: keys Purple gets on the laptop, ms apart ("_" waits a beat).
-// typed: the line Purple gets, shown in code type after the label.
-type Demo = { label: string; typed?: string; keys: () => string[]; ms: number; mode?: DemoMode };
+// typed: the line Purple gets, shown in code type after the label. low: Your turn! goes under what the demo made.
+type Demo = { label: string; typed?: string; keys: () => string[]; ms: number; mode?: DemoMode; low?: boolean };
 const DEMOS: Partial<Record<Room, Demo[]>> = {
-  art: [{ label: "Paint a heart", keys: () => [...(artUsed ? [] : [...repeat(10, "down"), ...repeat(30, "right")]), ...paint(HEART)], ms: 35 }],
+  art: [{ label: "Paint a heart", keys: () => [...(artUsed ? [] : [...repeat(10, "down"), ...repeat(29, "right")]), ...paint(HEART, LOVE), ...repeat(2, "right")], ms: 35, low: true }],
   music: [
     // Twinkle Twinkle Little Star, on the middle row's scale.
     { label: "Play a song", keys: () => "a a g g h h g _ f f d d s s a".split(" "), ms: 330 },
@@ -207,7 +217,7 @@ function demo(room: Room, i: number) {
   if (stage.live.place.code) return code(() => demo(room, i));
   tell({ demoed: room });
   stage.live.demo(d.mode);
-  play(d.keys(), d.ms, () => stage.live.prompt("Your turn!"));
+  play(d.keys(), d.ms, () => stage.live.prompt("Your turn!", d.low));
 }
 
 function code(after = () => {}) {

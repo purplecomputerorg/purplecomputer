@@ -1105,6 +1105,8 @@ html.embed.alone { overflow: auto; }
 .embed .stage .laptop { max-width: none; }
 /* On the embedded Purple, the note saying what to type sits in the middle of the screen, where eyes already are */
 .embed .screen-note { top: 50%; transform: translate(-50%, -50%) rotate(-2deg); padding: 4px 22px 6px; font-size: clamp(22px, 4.5cqw, 36px); }
+/* Under a picture a demo just made */
+.embed .screen-note.low { top: 80%; }
 /* In a frame, vh is the frame's own height, which the landing page sets from the height we report:
    sizing the title by vh made each report nudge the next, so the frame jiggled a pixel on room changes. */
 .embed .stage h3 { font-size: clamp(22px, 5.5vw, 30px); margin: min(24px, 3vw) 0 min(16px, 3vw); }

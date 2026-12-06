@@ -137,9 +137,10 @@ class LiveScreen {
     this.asking.delete(id);
   }
 
-  // A handwritten note on the screen saying what to do, until the next key.
-  prompt(text: string | null): void {
+  // A handwritten note on the screen saying what to do, until the next key. low: under the middle, where a picture is.
+  prompt(text: string | null, low = false): void {
     this.prompted = text;
+    this.note.classList.toggle("low", low);
     this.showNote(text);
   }
 

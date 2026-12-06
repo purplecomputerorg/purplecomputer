@@ -105,6 +105,10 @@ def test_each_page_sets_up_its_room_and_hears_where_purple_went(live, tmp_path):
         assert not live.place()["code"]
         live.setup("play")
         assert live.place()["room"] == "play" and not live.place()["menu"]
+        # try.html?room=write: Write starts off, and asking for it turns it on.
+        assert "write" not in app.kid_rooms
+        live.setup("write")
+        assert live.place()["room"] == "write" and app.kid_rooms[-1] == "write"
     run(go())
 
 

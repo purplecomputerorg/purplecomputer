@@ -81,6 +81,8 @@ def setup(room, letters=False, instrument=None, picture=None, family=None):
     tried, opened over the room the way the Esc menu opens one, drawing and playing its pack's files."""
     while _app.top:
         _app.pop(_app.top)
+    if room in _app._rooms_off:  # Write starts off; try.html?room=write asks for it
+        _app.set_room_off(room, False)
     if room != _app.active_room:
         _app.action_switch_room(room)
     if room == "music":

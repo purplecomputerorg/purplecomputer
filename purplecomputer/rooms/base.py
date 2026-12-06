@@ -82,6 +82,10 @@ class Room:
     def hold_progress(self):
         return None
 
+    def cursor_fraction(self, vp):
+        """The room's cursor as fractions of vp, for a close-up to follow, or None."""
+        return None
+
     def footer_h(self, g) -> int:
         """Height under the room's canvas: the hold bar covers exactly this."""
         return hint_row_h(g) + g.em(1.1)   # Art and Blocks: pad, hint row, gap

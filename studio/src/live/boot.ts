@@ -39,8 +39,8 @@ function say(text: string): Promise<void> {
   });
 }
 
-// The room a Studio page shows; see setup() in live.py.
-export type Room = "art" | "music" | "play" | "blocks";
+// The room a Studio page shows; see setup() in live.py. Write starts off on Purple: asking for it turns it on.
+export type Room = "art" | "music" | "play" | "blocks" | "write";
 // at: the room's cursor, as fractions of the screen; setup: the first report after a setup ran (see moved() in live.py).
 export interface Place { room: Room; menu: boolean; code: boolean; at: [number, number] | null; letters?: boolean; looping?: boolean; setup?: boolean }
 // letters: Music in Letters.

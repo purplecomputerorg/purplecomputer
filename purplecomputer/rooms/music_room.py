@@ -1096,9 +1096,6 @@ class MusicRoom(Room):
     def footer_h(self, g) -> int:
         return g.em(FOOTER_EM)
 
-    def cursor_fraction(self, vp):
-        return None
-
     # ---------------------------------------------------------------- drawing
     def draw(self, g, rect):
         if self._is_noscreen:

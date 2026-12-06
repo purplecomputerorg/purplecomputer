@@ -37,6 +37,7 @@ const ZOOM: Record<Room, { scale: number; at?: [number, number] }> = {
   music: { scale: 1.3, at: [0.5, 0.47] },
   art: { scale: 2 },
   blocks: { scale: 1.6 },
+  write: { scale: 1.5, at: [0.4, 0.35] },
 };
 // The same test as the phone rules in styles.css.
 export const PHONE = matchMedia("(max-width: 700px), (max-height: 500px) and (pointer: coarse)");

@@ -181,7 +181,7 @@ export class Laptop {
   }
 
   press(key: string): void {
-    for (const el of chordKeys(key).flatMap((k) => this.keys.get(SHIFTED[k] ?? k) ?? [])) {
+    for (const el of chordKeys(key).flatMap((k) => this.keys.get(SHIFTED[k] ?? k.toLowerCase()) ?? [])) {
       el.classList.remove("down");
       void el.offsetWidth;
       el.classList.add("down");

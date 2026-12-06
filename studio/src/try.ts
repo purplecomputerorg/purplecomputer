@@ -2,7 +2,7 @@
 // (src/embed.ts), the landing page hears the room Purple is in, when Purple is ready, and the room whose
 // demo or code key was just pressed; it can ask for a room, type a line into the room Purple is in, or
 // open a room's code line and run an example there, as the Try code key does.
-// Nothing the family made in Studio is here.
+// Nothing the family made in Studio is here. ?room=write adds Write, which Purple starts with off.
 import "./fonts";
 import "./styles.css";
 import type { DemoMode, Place, Room } from "./live/boot";
@@ -10,7 +10,7 @@ import { startEmojiPictures } from "./emoji";
 import { embed } from "./embed";
 import { KEY_EVENT } from "./keys";
 import { h } from "./ui/dom";
-import { createStage, keycaps, ROOMS } from "./ui/stage";
+import { createStage, keycaps, ROOMS, WRITE } from "./ui/stage";
 
 export type ToTry =
   | { type: "purple-try-room"; room: Room }
@@ -18,7 +18,8 @@ export type ToTry =
   | { type: "purple-try-code"; room?: Room };
 
 const START = new URLSearchParams(location.search).get("room") as Room | null;
-const isRoom = (r: unknown): r is Room => ROOMS.some(([room]) => room === r);
+const HERE = START === WRITE[0] ? [...ROOMS, WRITE] : ROOMS;
+const isRoom = (r: unknown): r is Room => HERE.some(([room]) => room === r);
 
 const app = document.getElementById("app")!;
 let ready = false;
@@ -62,12 +63,12 @@ const moved = () => {
   tell();
   codeWhenThere();
 };
-const stage = createStage({ stays: false, onMove: moved, trayKey: trayKeys, keyHints: true });
+const stage = createStage({ stays: false, onMove: moved, trayKey: trayKeys, keyHints: true, rooms: HERE });
 stage.live.onReady = () => { ready = true; moved(); };
 stage.live.warmsRoomVoice = false;
 
 // What to do in each room, handwritten on the screen once it's been clicked, until the next key.
-const TYPE: Record<Room, string> = { art: "Type some letters!", music: "Press any keys!", play: "Type a word, then Enter!", blocks: "Type some letters!" };
+const TYPE: Record<Room, string> = { art: "Type some letters!", music: "Press any keys!", play: "Type a word, then Enter!", blocks: "Type some letters!", write: "Type a story!" };
 let hinted: Room | null = null;
 const hint = () => {
   const { room, menu } = stage.live.place;
@@ -96,6 +97,7 @@ const TIPS: Record<Room | "letters", Tip[]> = {
   blocks: [
     { text: "Press an arrow to move, then type more", key: "right" },
   ],
+  write: [],
 };
 const KEYS_BEFORE_TIP = 6;
 const HOLDS = matchMedia("(pointer: fine)");
@@ -141,7 +143,8 @@ const pyramid = (): string[] => {
     ...(row < size - 1 ? ["up"] : []),
   ])];
 };
-const line = (text: string): string[] => [...text.toLowerCase()].map((c) => c === " " ? "space" : c).concat("enter");
+const typed = (text: string): string[] => [...text].map((c) => c === " " ? "space" : c === "\n" ? "enter" : c);
+const line = (text: string): string[] => typed(`${text.toLowerCase()}\n`);
 const TYPE_MS = 120;
 
 // Keys that paint a picture from where the brush is: arrows over to each square, then its letter.
@@ -163,6 +166,7 @@ const HEART = [".ee...ee.", "errr.rrre", "rrrrrrrrr", "ttttttttt", ".ttttttt.", 
 let artUsed = false;
 addEventListener(KEY_EVENT, () => { if (stage.live.place.room === "art") artUsed = true; });
 
+const STORY = "Once upon a time, a purple cat found a tiny door.\nBehind it was a room full of stars.\n";
 // Each room's demos: keys Purple gets on the laptop, ms apart ("_" waits a beat).
 // typed: the line Purple gets, shown in code type after the label.
 type Demo = { label: string; typed?: string; keys: () => string[]; ms: number; mode?: DemoMode };
@@ -176,6 +180,7 @@ const DEMOS: Partial<Record<Room, Demo[]>> = {
   ],
   play: ["red + blue", "say cat + cat x 5"].map((typed) => ({ label: "Type", typed, keys: () => line(typed), ms: TYPE_MS })),
   blocks: [{ label: "Build a pyramid", keys: pyramid, ms: 70 }],
+  write: [{ label: "Write a story", keys: () => typed(STORY), ms: 70 }],
 };
 
 // What's playing; a new one, typing, or another room stops it.

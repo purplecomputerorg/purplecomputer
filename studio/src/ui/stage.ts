@@ -16,7 +16,9 @@ export interface StagePage {
 }
 
 export const ROOMS: [Room, string][] = [["art", "🎨 Art"], ["music", "🎵 Music"], ["play", "💬 Play"], ["blocks", "🧊 Blocks"]];
-const TRAY: Record<Room, string[]> = { play: typingKeys("cat"), music: [..."asdfg"], art: ["q", "a", "z", "space"], blocks: ["q", "a", "z", "enter"] };
+// Off on Purple until a parent turns it on, so only a page that asks for it lists it (try.html?room=write).
+export const WRITE: [Room, string] = ["write", "✏️ Write"];
+const TRAY: Record<Room, string[]> = { play: typingKeys("cat"), music: [..."asdfg"], art: ["q", "a", "z", "space"], blocks: ["q", "a", "z", "enter"], write: typingKeys("hello") };
 const ARROWS = ["left", "up", "down", "right"];
 
 // The keys a button stands for, shown beside it: each a keycap, chords joined by "+".
@@ -26,7 +28,8 @@ export const keycaps = (...names: string[]) => h("span", { class: "key-hint" }, 
 // onMove: Purple moved to another room, or opened or closed a menu.
 // trayKey: one more key (try.html's demo), above the phone keys in their box, or in their place on a computer.
 // keyHints: the room buttons show and light up the keys that do the same (Esc, then the room's number).
-export function createStage({ stays = true, onMove = () => {}, trayKey, keyHints = false }: { stays?: boolean; onMove?: () => void; trayKey?: HTMLElement; keyHints?: boolean } = {}) {
+// rooms: the rooms with a button, in Purple's own order.
+export function createStage({ stays = true, onMove = () => {}, trayKey, keyHints = false, rooms = ROOMS }: { stays?: boolean; onMove?: () => void; trayKey?: HTMLElement; keyHints?: boolean; rooms?: [Room, string][] } = {}) {
   const live = liveScreen();
   let page: StagePage | null = null;
   // The laptop and the live Purple inside it stay put for the whole visit (moving an iframe reloads it).
@@ -48,7 +51,7 @@ export function createStage({ stays = true, onMove = () => {}, trayKey, keyHints
   function refresh() {
     const setup = page?.live;
     roomButtons.hidden = !setup;
-    roomButtons.replaceChildren(...ROOMS.map(([room, label], i) => h("button", {
+    roomButtons.replaceChildren(...rooms.map(([room, label], i) => h("button", {
       type: "button", "aria-pressed": String(live.place.room === room), "aria-busy": String(live.opening === room),
       onclick: () => { if (keyHints) showKeys(["escape", String(i + 1)]); live.show(room === setup?.room ? setup : { room }); engage(); refresh(); },
     }, h("span", {}, label), keyHints && keycaps(String(i + 1)))));

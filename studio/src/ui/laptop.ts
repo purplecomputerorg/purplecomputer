@@ -3,7 +3,7 @@
 // every key the screen gets presses down here, so the stickers and the screen visibly match.
 // On a phone the keys are small but still tappable; a few big keys for the room (the tray) sit below,
 // and a button under them opens and closes the phone's own keyboard, whose typing goes to the screen the same way.
-import { chordKeys, KEY_EVENT, MODIFIER_EVENT } from "../keys";
+import { chordKeys, KEY_EVENT, MODIFIER_EVENT, typedKeys } from "../keys";
 import { h } from "./dom";
 import { hasSticker, sticker, stickerColors } from "./stickers";
 
@@ -92,7 +92,7 @@ export class Laptop {
     this.typing.addEventListener("input", () => {
       const v = this.typing.value;
       if (!v) this.type("backspace");
-      for (const c of v.slice(1)) this.type(c === " " ? "space" : c.toLowerCase());
+      for (const k of typedKeys(v.slice(1))) this.type(k);
       this.typing.value = " ";
     });
     this.paint();

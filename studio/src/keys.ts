@@ -17,6 +17,8 @@ export const announceKey = (key: string) => dispatchEvent(new CustomEvent(KEY_EV
 export const MODIFIERS: Record<string, string> = { Shift: "shift", CapsLock: "caps", Control: "ctrl", Alt: "alt" };
 export const MODIFIER_EVENT = "purple-modifier";
 
+// The keys that type a text, capitals kept: Purple takes a capital as Shift with its letter.
+export const typedKeys = (text: string): string[] => [...text].map((c) => c === " " ? "space" : c === "\n" ? "enter" : c);
 
 // Keys that type a word, each letter once, then Enter: a phone's few keys for typing it.
 export function typingKeys(word: string): string[] {

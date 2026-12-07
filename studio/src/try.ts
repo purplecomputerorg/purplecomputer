@@ -8,7 +8,7 @@ import "./styles.css";
 import type { DemoMode, Place, Room } from "./live/boot";
 import { startEmojiPictures } from "./emoji";
 import { embed } from "./embed";
-import { KEY_EVENT } from "./keys";
+import { KEY_EVENT, typedKeys } from "./keys";
 import { h } from "./ui/dom";
 import { createStage, keycaps, ROOMS, WRITE } from "./ui/stage";
 
@@ -143,8 +143,7 @@ const pyramid = (): string[] => {
     ...(row < size - 1 ? ["up"] : []),
   ])];
 };
-const typed = (text: string): string[] => [...text].map((c) => c === " " ? "space" : c === "\n" ? "enter" : c);
-const line = (text: string): string[] => typed(`${text.toLowerCase()}\n`);
+const line = (text: string): string[] => typedKeys(`${text.toLowerCase()}\n`);
 const TYPE_MS = 120;
 
 // Keys that paint a picture from where the brush is: arrows over to each square, then its letter.
@@ -190,7 +189,7 @@ const DEMOS: Partial<Record<Room, Demo[]>> = {
   ],
   play: ["red + blue", "say cat + cat x 5"].map((typed) => ({ label: "Type", typed, keys: () => line(typed), ms: TYPE_MS })),
   blocks: [{ label: "Build a pyramid", keys: pyramid, ms: 70 }],
-  write: [{ label: "Write a story", keys: () => typed(STORY), ms: 70 }],
+  write: [{ label: "Write a story", keys: () => typedKeys(STORY), ms: 70 }],
 };
 
 // What's playing; a new one, typing, or another room stops it.

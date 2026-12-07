@@ -197,7 +197,7 @@ class LiveScreen {
   key(key: string): void {
     if (!this.ready) return;
     this.post({ type: "key", char: key });
-    announceKey(key);
+    announceKey(key.toLowerCase());  // listeners match keys by their lowercase names
   }
 
   // Purple's voice, downloaded now instead of when Purple first speaks.

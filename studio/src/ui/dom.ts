@@ -78,7 +78,7 @@ export function typingIn(e: Event): boolean {
 export function pageKeys(onKey: (key: string) => void): () => void {
   const listener = (e: KeyboardEvent) => {
     if (e.defaultPrevented || typingIn(e) || e.metaKey || e.ctrlKey || e.altKey || e.repeat || [...e.key].length !== 1) return;
-    onKey(e.key.toLowerCase());
+    onKey(e.key);
   };
   document.addEventListener("keydown", listener);
   return () => document.removeEventListener("keydown", listener);

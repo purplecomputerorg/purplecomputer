@@ -420,7 +420,8 @@ class BlocksRoom(Room):
         if not (y := self._hover):
             return None
         since = time.monotonic() - self._lift[2] if self._lift else math.inf
-        strength = 1.0 if self.app._keyboard_state_machine.shift_active else min(1.0, max(0.0, 1 - (since - LIFT_HOLD_S) / LIFT_FADE_S))
+        held = self.app._keyboard_state_machine.shift_active and not self.app._time_travel   # Shift makes the arrows go fast there
+        strength = 1.0 if held else min(1.0, max(0.0, 1 - (since - LIFT_HOLD_S) / LIFT_FADE_S))
         if self._lift and self._lift[1] == y and since < LIFT_SLIDE_S:
             t = since / LIFT_SLIDE_S
             y = self._lift[0] + (y - self._lift[0]) * (1 - (1 - t) ** 2)

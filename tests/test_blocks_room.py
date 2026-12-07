@@ -1195,6 +1195,9 @@ def test_the_lifted_floor_stays_at_the_chosen_height_and_fades_to_its_rim_after_
         assert room._lifted() == (0.0, blocks_room.LIFT_REST, 3)          # a moment after Shift: only its rim
         app._keyboard_state_machine._shift_held = True
         assert room._lifted()[0] == 1                                     # Shift down again brings it back
+        app._start_time_travel()
+        assert room._lifted()[0] == 0                                     # in Time Travel, Shift is for the arrows
+        app._cancel_time_travel()
         app._keyboard_state_machine._shift_held = False
         room._blocks.update({(room._x + 1, room._z, y): "#ff0000" for y in range(6)})
         await press(app, "right")

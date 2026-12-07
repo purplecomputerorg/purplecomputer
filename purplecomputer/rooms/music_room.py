@@ -988,7 +988,7 @@ class MusicRoom(Room):
         and not while typing code, where Shift makes capitals and code has `notes`; `held` asks whether Shift is
         down now."""
         on = self.app._music_note_names_enabled and not self.letters_mode and not self.app._littles_mode \
-            and self.code_panel is None
+            and self.code_panel is None and self.app._time_travel is None   # Shift makes the arrows go fast there
         return on and (not held or self.app._keyboard_state_machine.shift_held)
 
     def _note_key(self, letter: str):

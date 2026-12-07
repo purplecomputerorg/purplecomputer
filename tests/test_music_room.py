@@ -605,6 +605,22 @@ def test_shift_in_the_code_panel_types_and_never_shows_note_names():
     run(go())
 
 
+def test_shift_in_time_travel_goes_fast_and_never_shows_note_names():
+    from purplecomputer.keyboard import CharacterAction
+
+    async def go():
+        app = make_app(room="music")
+        room = app.room
+        await type_text(app, "qw")
+        app._keyboard_state_machine._shift_held = True
+        assert room._shift_notes()
+        app._start_time_travel()
+        assert not room._shift_notes()
+        await app._dispatch_action(CharacterAction(char="C", shift_held=True))
+        assert app._time_travel is None and room._tape[-1][0] == "A", "a note by name lands and plays"
+    run(go())
+
+
 def test_space_and_hold_enter_bring_back_the_song_quiet_cleared():
     async def go():
         app = make_app(room="music")

@@ -8,11 +8,13 @@ import builtins
 import difflib
 import re
 import shutil
+import time
 from pathlib import Path
 
 from purplecomputer import content, i18n
 from purplecomputer.app import PurpleApp
-from purplecomputer.keyboard import ControlAction
+from purplecomputer.input import KEYCODE_TO_CHAR, KEYCODE_TO_NAME, RawKeyEvent
+from purplecomputer.keyboard import UNSHIFT_MAP
 from purplecomputer.press import press
 from purplecomputer.loop_station import IDLE
 from purplecomputer.pack_manager import check_pack
@@ -123,15 +125,28 @@ def _try(family):
     return next(r for r in tried if r.name == family["name"])
 
 
-async def key(name):
-    """A key from the Studio page (typed there, or tapped on the pretend keyboard): a character,
-    or space, enter, backspace, escape, tab, or an arrow; or a chord like "tab+up", Tab held for the arrow."""
+_CODES = {name: code for code, name in (KEYCODE_TO_CHAR | KEYCODE_TO_NAME).items()}
+
+
+def _codes(name):
+    """The keys of "a", "enter", or a chord like "tab+up", held ones first. A capital or "!" is Shift with its key."""
     *held, last = name.split("+") if len(name) > 1 else [name]
-    for k in held:
-        await _app._dispatch_keyboard_action(ControlAction(action=k, is_down=True))
-    await press(_app, last)
-    for k in reversed(held):
-        await _app._dispatch_keyboard_action(ControlAction(action=k, is_down=False))
+    if last in UNSHIFT_MAP:
+        held, last = [*held, "shift"], UNSHIFT_MAP[last]
+    return [_CODES.get(k) for k in (*held, last)]
+
+
+async def key(name, phase="tap", at=None):
+    """A key from the Studio page (typed there, or pressed on the pretend keyboard), through Purple's own
+    keyboard: down, up, or tap for both. `at` is when the page saw it (time.time()), so a busy Purple
+    still measures a tap of Shift as the tap it was. An emoji from a phone's keyboard is no key: it's typed."""
+    codes = _codes(name)
+    if None in codes:
+        return await press(_app, name) if phase != "up" else None
+    when = time.monotonic() - max(0.0, time.time() - at) if at else time.monotonic()
+    moves = [(c, True) for c in codes if phase != "up"] + [(c, False) for c in reversed(codes) if phase != "down"]
+    for code, down in moves:
+        await _app._handle_raw_key_event(RawKeyEvent(keycode=code, is_down=down, timestamp=when))
 
 
 def code(on):
@@ -174,12 +189,14 @@ def hush():
 def place():
     """Where Purple is: its room, whether a menu (the room picker, say) is open over it, whether its
     code line is open, the room's cursor as fractions of the screen, if it has one (a phone zooms in around it),
-    whether Music is in Letters, and whether it's recording or playing a loop."""
+    whether Music is in Letters, whether it's recording or playing a loop, and whether Shift is down or a tap of
+    it is waiting for its letter."""
     vp, cursor = _app._viewport_rect(), _app._get_cursor_position()
     at = [(vp.x + cursor[0] * vp.w) / _app.g.w, (vp.y + cursor[1] * vp.h) / _app.g.h] if cursor else None
     return {"room": _app.active_room, "menu": bool(_app.top), "code": _app._code_panel_active, "at": at,
             "letters": bool(getattr(_app.room, "letters_mode", False)),
-            "looping": getattr(getattr(_app.room, "loop", None), "state", IDLE) != IDLE}
+            "looping": getattr(getattr(_app.room, "loop", None), "state", IDLE) != IDLE,
+            "shift": _app._keyboard_state_machine.shift_active}
 
 
 def moved():

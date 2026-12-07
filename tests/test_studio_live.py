@@ -112,6 +112,26 @@ def test_each_page_sets_up_its_room_and_hears_where_purple_went(live, tmp_path):
     run(go())
 
 
+def test_keys_go_through_purples_own_keyboard(live):
+    """Shift, held keys and capitals from the page behave as on a laptop."""
+    async def go():
+        live._app = app = make_app()
+        live.setup("write")
+        await live.key("shift")
+        assert live.place()["shift"]
+        for k in ("h", "i", "space", "M", "!", "🐶"):
+            await live.key(k)
+        assert app.rooms["write"].field.value == "Hi M!🐶" and not live.place()["shift"]
+
+        live.setup("music")
+        hold = app.rooms["music"].enter_hold
+        await live.key("enter", "down")
+        assert hold.hold._pending
+        await live.key("enter", "up")
+        assert not hold.hold._pending
+    run(go())
+
+
 def test_try_demos_start_in_the_mode_their_keys_are_for(live):
     async def go():
         live._app = app = make_app()

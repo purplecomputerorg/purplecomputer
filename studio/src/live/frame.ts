@@ -1,7 +1,7 @@
 // The page inside Studio's live preview iframe: boots Purple and does what Studio asks over
 // postMessage. Kept in its own page because pygame's WebAssembly build needs eval, which
 // Studio's own pages forbid.
-import { browserKey, MODIFIERS } from "../keys";
+import { browserKey, MODIFIERS, type KeyPhase } from "../keys";
 import { roomGuests } from "../rooms/guests";
 import { bootPurple, type DemoMode, type LivePurple, type PackFiles, type Place, type RoomSetup } from "./boot";
 import { onVoiceNote, startVoice } from "./piper";
@@ -10,7 +10,8 @@ import { trace } from "./trace";
 export type ToFrame =
   | { type: "load"; pack: PackFiles | null; setup: RoomSetup | null }
   | { type: "setup"; setup: RoomSetup }
-  | { type: "key"; char: string }
+  // at: when the page saw the key (Date.now()).
+  | { type: "key"; char: string; phase: KeyPhase; at: number }
   | { type: "code"; on: boolean }
   | { type: "demo"; mode?: DemoMode }
   | { type: "focus" }
@@ -90,7 +91,7 @@ new ResizeObserver(copyFrame).observe(canvas);
 const handle = (live: LivePurple, m: ToFrame): Promise<void> => {
   if (m.type === "load") return live.load(m.pack, () => post({ type: "restarting" })).then(() => m.setup && live.setup(m.setup)).then(() => post({ type: "loaded" }));
   if (m.type === "setup") return live.setup(m.setup);
-  if (m.type === "key") return live.key(m.char);
+  if (m.type === "key") return live.key(m.char, m.phase, m.at);
   if (m.type === "code") return live.code(m.on);
   if (m.type === "demo") return live.demo(m.mode);
   if (m.type === "hush") return live.hush();

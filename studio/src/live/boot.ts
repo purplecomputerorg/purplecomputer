@@ -2,6 +2,7 @@
 // page and drawn into a canvas. purple.zip is built by scripts/studio_bundle.py.
 import type { ArtPicture } from "@sdk/purple/art";
 import browserShim from "./browser.py?raw";
+import type { KeyPhase } from "../keys";
 import { countDownloads, PACKAGES } from "./download";
 import controller from "./live.py?raw";
 import { piperHush, piperSay, startIfCached } from "./piper";
@@ -42,7 +43,7 @@ function say(text: string): Promise<void> {
 // The room a Studio page shows; see setup() in live.py. Write starts off on Purple: asking for it turns it on.
 export type Room = "art" | "music" | "play" | "blocks" | "write";
 // at: the room's cursor, as fractions of the screen; setup: the first report after a setup ran (see moved() in live.py).
-export interface Place { room: Room; menu: boolean; code: boolean; at: [number, number] | null; letters?: boolean; looping?: boolean; setup?: boolean }
+export interface Place { room: Room; menu: boolean; code: boolean; at: [number, number] | null; letters?: boolean; looping?: boolean; shift?: boolean; setup?: boolean }
 // letters: Music in Letters.
 // picture: painted on the Art canvas as Art's Open paints a pack picture.
 // family: a family room opened over the room, as the Esc menu opens one, with its pack's pictures and
@@ -60,7 +61,7 @@ export interface LivePurple {
   load(pack: PackFiles | null, restarting?: () => void): Promise<void>;
   // Where either leaves Purple comes back through purpleMoved (browser.py), as every frame's does.
   setup(room: RoomSetup): Promise<void>;
-  key(char: string): Promise<void>;
+  key(char: string, phase: KeyPhase, at: number): Promise<void>;
   // Opens the room's code line (or closes it), without the Esc menu.
   code(on: boolean): Promise<void>;
   // Puts the room in the mode its Try demo plays in: Art painting, Music on its instrument, Blocks from the front with the cursor in the middle, on the ground.
@@ -126,7 +127,7 @@ sys.path.insert(0, "${ROOT}")
       } else await call("refresh()");
     },
     setup: async (room) => void (await call(`setup(**${arg(room)})`)),
-    key: async (char) => void (await call(`await key(${arg(char)})`)),
+    key: async (char, phase, at) => void (await call(`await key(${arg(char)}, ${arg(phase)}, ${at / 1000})`)),
     code: async (on) => void (await call(`code(${on ? "True" : "False"})`)),
     demo: async (mode) => void (await call(`demo(${mode ? arg(mode) : "None"})`)),
     hush: async () => void (await call("hush()")),

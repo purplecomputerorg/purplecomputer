@@ -6,7 +6,7 @@ import type { DemoMode, Place, Room, RoomSetup } from "../live/boot";
 import type { FromFrame, ToFrame, View } from "../live/frame";
 import { onHush, stopPreviews } from "../audio";
 import { roomIcon } from "../examples";
-import { KEY_EVENT, MODIFIER_EVENT, announceKey } from "../keys";
+import { KEY_EVENT, MODIFIER_EVENT, announceKey, type KeyPhase } from "../keys";
 import { manifest, packChanges, packSpec, type Sent } from "../pack";
 import { onRoomVoice, roomReady, roomVoiceVersion, warmRoomVoice } from "../roomvoice";
 import { draft, type RoomDraft } from "../state";
@@ -64,6 +64,8 @@ class LiveScreen {
   private zoomButton = h("button", { class: "zoom-toggle", type: "button", onclick: () => { this.zoomed = !this.zoomed; this.reframe(); this.engage(); } });
   // Set by Studio: Purple moved to another room, or opened or closed a menu.
   onMove = () => {};
+  // Shift went down or came up on Purple, or a tap of it started or stopped waiting for its letter.
+  onShift: (on: boolean) => void = () => {};
   // Set by try.html: Purple is up and taking keys for the first time; someone typed on their own keyboard.
   onReady = () => {};
   onTyped = () => {};
@@ -194,10 +196,10 @@ class LiveScreen {
     this.timer = window.setTimeout(() => this.queueSync(), SETTLE_MS);
   }
 
-  key(key: string): void {
+  key(key: string, phase: KeyPhase = "tap"): void {
     if (!this.ready) return;
-    this.post({ type: "key", char: key });
-    announceKey(key.toLowerCase());  // listeners match keys by their lowercase names
+    this.post({ type: "key", char: key, phase, at: Date.now() });
+    if (phase !== "up") announceKey(key.toLowerCase());  // listeners match keys by their lowercase names
   }
 
   // Purple's voice, downloaded now instead of when Purple first speaks.
@@ -318,6 +320,7 @@ class LiveScreen {
 
   private moved(place: Place): void {
     const same = place.room === this.place.room && place.menu === this.place.menu && place.code === this.place.code;
+    if (!!place.shift !== !!this.place.shift) this.onShift(!!place.shift);
     this.place = place;
     this.reframe();
     if (!same) this.onMove();

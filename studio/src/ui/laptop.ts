@@ -3,18 +3,18 @@
 // every key the screen gets presses down here, so the stickers and the screen visibly match.
 // On a phone the keys are small but still tappable; a few big keys for the room (the tray) sit below,
 // and a button under them opens and closes the phone's own keyboard, whose typing goes to the screen the same way.
-import { chordKeys, KEY_EVENT, MODIFIER_EVENT, typedKeys } from "../keys";
+import { chordKeys, KEY_EVENT, MODIFIER_EVENT, typedKeys, type KeyPhase } from "../keys";
 import { h } from "./dom";
 import { hasSticker, sticker, stickerColors } from "./stickers";
 
-// [key name sent to Purple, or "" for a key that does nothing here; label; width in key units]
+// [key name sent to Purple, or "" for a key Purple has no use for; label; width in key units]
 type Key = [name: string, label: string, width?: number];
 const chars = (s: string): Key[] => [...s].map((c) => [c, c]);
 const ROWS: Key[][] = [
   [["escape", "esc"], ...chars("1234567890-="), ["backspace", "⌫", 1.6]],
   [["tab", "tab", 1.5], ...chars("qwertyuiop[]"), ["", "\\", 1.1]],
-  [["", "caps", 1.8], ...chars("asdfghjkl;'"), ["enter", "enter", 1.8]],
-  [["", "shift", 2.3], ...chars("zxcvbnm,./"), ["", "shift", 2.3]],
+  [["caps_lock", "caps", 1.8], ...chars("asdfghjkl;'"), ["enter", "enter", 1.8]],
+  [["shift", "shift", 2.3], ...chars("zxcvbnm,./"), ["shift", "shift", 2.3]],
   [["", "fn"], ["", "ctrl"], ["", "alt"], ["space", "", 6.4], ["", "alt"], ["left", "←"], ["up", "↑"], ["down", "↓"], ["right", "→"]],
 ];
 const BY_NAME = new Map(ROWS.flat().filter(([name]) => name).map((k) => [k[0], k]));
@@ -54,7 +54,11 @@ export class Laptop {
   // Tip keys stay in their tray once shown, so a key that switches modes (Tab) can switch back.
   private kept = new Map<string, string[]>();
   private keys = new Map<string, HTMLElement[]>();
+  // Keys held down now, each with what lets it go, and keys just let go, whose click is that same press.
+  private held = new Map<HTMLElement, () => void>();
+  private lifted = new WeakSet<HTMLElement>();
   private painted = "";
+  private shifted = false;
   // Holds one space, so a phone keyboard's backspace has something to delete and shows up.
   private typing = h("input", {
     class: "laptop-typing", type: "text", value: " ", autocomplete: "off", autocapitalize: "none", spellcheck: false,
@@ -67,7 +71,7 @@ export class Laptop {
     onclick: () => document.activeElement === this.typing ? this.typing.blur() : this.typing.focus({ preventScroll: true }),
   });
 
-  constructor(private tap: (key: string) => void) {
+  constructor(private send: (key: string, phase: KeyPhase) => void) {
     this.element = h("div", { class: "laptop" },
       h("div", { class: "laptop-lid" }, h("i", { class: "laptop-camera" }), this.screen),
       h("div", { class: "laptop-base" }, h("div", { class: "laptop-deck" }, this.keyboard)),
@@ -123,12 +127,16 @@ export class Laptop {
     if (painted === this.painted) return;
     this.painted = painted;
     this.trayNames = tray;
+    // A key taken off the page never hears its pointer lift.
+    [...this.held.values()].forEach((lift) => lift());
     this.keys.clear();
     const key = ([name, label, width = 1]: Key, cls: string) => {
       const el = h("button", {
         type: "button", class: `${cls}${name ? "" : " idle"}`, style: `flex:${width}`, tabindex: -1, "aria-label": label || name,
         onmousedown: (e: Event) => e.preventDefault(),
-        onclick: () => name && this.type(name),
+        oncontextmenu: (e: Event) => e.preventDefault(),
+        onpointerdown: (e: PointerEvent) => name && (cls.includes("tray") || e.pointerType === "mouse") && this.hold(el, name, e.pointerId),
+        onclick: () => name && !this.lifted.delete(el) && this.type(name),
       }, hasSticker(name) ? sticker(name, colors) : h("span", {}, label || name));
       // Idle keys don't type, but still press down when the real one is pressed.
       const id = name || label;
@@ -139,6 +147,13 @@ export class Laptop {
     this.tray.replaceChildren(...[...kept, ...tray].map((name) => key([name, BY_NAME.get(name)?.[1] ?? name], "laptop-key tray-key")));
     this.phoneKeys.hidden = !tray.length;
     for (const [name, els] of this.keys) for (const el of els) el.classList.toggle("tip", name === this.tipped);
+    this.shift();
+  }
+
+  // Shift lit while Purple has it: held, or tapped and waiting for its letter.
+  shift(on = this.shifted): void {
+    this.shifted = on;
+    for (const el of this.keys.get("shift") ?? []) el.classList.toggle("on", on);
   }
 
   // The note under the keyboard tells a tip instead of the stickers, beside the tip's key, which lights up;
@@ -176,8 +191,25 @@ export class Laptop {
   }
 
   type(key: string): void {
-    this.tap(key);
+    this.send(key, "tap");
     this.press(key);
+  }
+
+  // Down for as long as the finger or the mouse is: a big tray key, or any key under a mouse. A finger on the
+  // small keys only taps (click), so one scrolling the page past the keyboard types nothing.
+  private hold(el: HTMLElement, key: string, pointer: number): void {
+    if (this.held.has(el)) return;
+    const lift = () => {
+      if (!this.held.delete(el)) return;
+      el.classList.remove("held");
+      this.send(key, "up");
+      this.lifted.add(el);
+    };
+    this.held.set(el, lift);
+    el.setPointerCapture(pointer);
+    el.classList.add("held");
+    this.send(key, "down");
+    el.addEventListener("lostpointercapture", lift, { once: true });
   }
 
   press(key: string): void {

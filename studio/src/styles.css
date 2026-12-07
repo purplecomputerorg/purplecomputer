@@ -189,6 +189,8 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; background: var(--fil
 .laptop-key.idle { cursor: default; color: #5e5c69; }
 .laptop-key:not(.idle):hover { filter: brightness(1.25); }
 .laptop-key.down { animation: keydown 0.22s; }
+.laptop-key.on { background: var(--purple); color: #fff; }
+.laptop-key.held { transform: translateY(0.45cqw); box-shadow: 0 0 0 #060608; filter: brightness(1.5); }
 .laptop-key .sticker { font-size: 2.15cqw; }
 @keyframes keydown { 0%, 40% { transform: translateY(0.45cqw); box-shadow: 0 0 0 #060608; filter: brightness(1.5); } }
 /* The arrow's tail starts at the note's first line and reaches up over the keyboard's front edge,
@@ -252,13 +254,16 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; background: var(--fil
   /* Snug enough that all four rooms fit one row on a 360px phone */
   .room-buttons { margin-bottom: 10px; gap: 4px; }
   .room-buttons button { padding-inline: 9px; }
-  /* Seven keys (the room's five, Esc, a tip's key) in one row on a 360px phone */
+  /* Seven keys (the room's, Esc, a tip's key) in one row on a 360px phone */
   .phone-bar .tray-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: min(6px, 1.5vw); width: fit-content; max-width: 100%; margin: 0 auto; padding: 8px; border-radius: 14px; background: linear-gradient(#45444d, #2a2930); }
   .phone-bar .tray-keys:empty { display: none; }
   .tray-key { flex: 0 0 auto !important; min-width: min(46px, 11.5vw); height: 46px; padding: 0; border-radius: 9px; font-size: 14px; box-shadow: 0 3px 0 #060608; }
   .tray-key .sticker { font-size: 17px; }
   .tray-key > span { padding: 0 min(10px, 1.5vw); }
   .tray-key.down { animation: traydown 0.22s; }
+  /* Held down as long as the finger is: no scroll, text selection or long-press menu starts from one. */
+  .tray-key { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .tray-key.held { transform: translateY(3px); }
   .phone-keys:not([hidden]) { display: block; margin: 10px auto 0; font: 600 14px var(--sans); padding: 9px 16px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; touch-action: manipulation; }
   .phone-keys[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); color: #fff; }
 }

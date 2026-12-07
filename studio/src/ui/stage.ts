@@ -18,7 +18,7 @@ export interface StagePage {
 export const ROOMS: [Room, string][] = [["art", "🎨 Art"], ["music", "🎵 Music"], ["play", "💬 Play"], ["blocks", "🧊 Blocks"]];
 // Off on Purple until a parent turns it on, so only a page that asks for it lists it (try.html?room=write).
 export const WRITE: [Room, string] = ["write", "✏️ Write"];
-const TRAY: Record<Room, string[]> = { play: typingKeys("cat"), music: [..."asdfg"], art: ["q", "a", "z", "space"], blocks: ["q", "a", "z", "enter"], write: typingKeys("hello") };
+const TRAY: Record<Room, string[]> = { play: typingKeys("cat"), music: [..."asd", "enter", "backspace"], art: ["q", "a", "z", "space"], blocks: ["q", "a", "z", "enter"], write: ["shift", "backspace", "enter"] };
 const ARROWS = ["left", "up", "down", "right"];
 
 // The keys a button stands for, shown beside it: each a keycap, chords joined by "+".
@@ -34,7 +34,7 @@ export function createStage({ stays = true, onMove = () => {}, trayKey, keyHints
   let page: StagePage | null = null;
   // The laptop and the live Purple inside it stay put for the whole visit (moving an iframe reloads it).
   const engage = () => page?.live && live.engage();
-  const laptop = new Laptop((key) => { if (page?.live) live.key(key); engage(); });
+  const laptop = new Laptop((key, phase) => { if (page?.live) live.key(key, phase); engage(); });
   laptop.screen.append(live.element);
 
   const roomButtons = h("div", { class: "room-buttons" });
@@ -61,6 +61,7 @@ export function createStage({ stays = true, onMove = () => {}, trayKey, keyHints
   }
   live.onMove = () => { refresh(); onMove(); };
   live.onOpening = refresh;
+  live.onShift = (on) => laptop.shift(on);
 
   function show(next: StagePage | null) {
     page = next;

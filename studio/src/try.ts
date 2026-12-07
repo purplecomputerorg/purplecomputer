@@ -10,6 +10,7 @@ import { startEmojiPictures } from "./emoji";
 import { embed } from "./embed";
 import { KEY_EVENT, typedKeys } from "./keys";
 import { h } from "./ui/dom";
+import { PHONE } from "./ui/live";
 import { createStage, keycaps, ROOMS, WRITE } from "./ui/stage";
 
 export type ToTry =
@@ -77,7 +78,7 @@ const hint = () => {
   stage.live.prompt(TYPE[room]);
 };
 
-// What mashing keys won't find, one at a time under the keyboard until its key is pressed; a phone can't hold a key.
+// What mashing keys won't find, one at a time under the keyboard until its key is pressed.
 // A held key's tip waits for what the hold does (Purple's place says), since a tap presses the same key.
 type Tip = { text: string; key: string; hold?: keyof Place };
 const TIPS: Record<Room | "letters", Tip[]> = {
@@ -100,6 +101,7 @@ const TIPS: Record<Room | "letters", Tip[]> = {
   write: [],
 };
 const KEYS_BEFORE_TIP = 6;
+// A mouse holds any key and a phone its big ones; a finger on a tablet's small keys only taps.
 const HOLDS = matchMedia("(pointer: fine)");
 const told = new Set<Tip>();
 let showing: Tip | undefined;
@@ -114,7 +116,7 @@ const tip = () => {
   if (room !== tipRoom) [since, tipRoom] = [0, room];
   if (showing?.hold && place[showing.hold]) done(showing);
   const next = ready && !menu && !code && since >= KEYS_BEFORE_TIP
-    ? TIPS[letters ? "letters" : room].find((t) => !told.has(t) && (!t.hold || HOLDS.matches)) : undefined;
+    ? TIPS[letters ? "letters" : room].find((t) => !told.has(t) && (!t.hold || HOLDS.matches || PHONE.matches)) : undefined;
   if (next === showing) return;
   showing = next;
   stage.laptop.tip(next?.text ?? null, next?.key, !!next?.hold);

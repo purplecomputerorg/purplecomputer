@@ -13,9 +13,11 @@ export const chordKeys = (key: string): string[] => key.length > 1 ? key.split("
 // Every key Purple gets, from any source, is announced so the pretend keyboard can press it.
 export const KEY_EVENT = "purple-key";
 export const announceKey = (key: string) => dispatchEvent(new CustomEvent(KEY_EVENT, { detail: key }));
-// Shift and the like: Purple gets them with the next key, not on their own, so they only press the pretend keyboard.
-export const MODIFIERS: Record<string, string> = { Shift: "shift", CapsLock: "caps", Control: "ctrl", Alt: "alt" };
+// Shift and the like on a real keyboard: Purple hears them itself, so the page only presses the pretend keyboard.
+export const MODIFIERS: Record<string, string> = { Shift: "shift", CapsLock: "caps_lock", Control: "ctrl", Alt: "alt" };
 export const MODIFIER_EVENT = "purple-modifier";
+// A key goes down and comes up, as on Purple's own keyboard, so its holds and its Shift work; a tap is both at once.
+export type KeyPhase = "tap" | "down" | "up";
 
 // The keys that type a text, capitals kept: Purple takes a capital as Shift with its letter.
 export const typedKeys = (text: string): string[] => [...text].map((c) => c === " " ? "space" : c === "\n" ? "enter" : c);

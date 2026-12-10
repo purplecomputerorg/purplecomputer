@@ -552,6 +552,7 @@ Ubuntu's kernel should handle most hardware, but try:
 **"No target disk found"**
 
 The installer couldn't find an internal disk. Causes:
+- BIOS storage mode is "RAID On" (Intel RST), which hides an NVMe drive from Linux. Common on Dell Latitudes. The error line then says `Intel RST, N remapped NVMe`, and on a Dell the screen shows the fix: F2 at startup, SATA Operation, change RAID On to AHCI. Other vendors have the same setting under other names (HP: F10, Lenovo: F1).
 - Disk is USB-connected (shows as removable)
 - NVMe not detected (rare with Ubuntu kernel)
 

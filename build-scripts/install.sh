@@ -223,6 +223,26 @@ find_target() {
     return 1
 }
 
+# Intel "RAID On" (RST) hides an NVMe drive behind the SATA controller; the
+# ahci driver counts the drives it could not hand over.
+remapped_nvme_count() {
+    local f n=0
+    for f in "${AHCI_SYSFS:-/sys/bus/pci/drivers/ahci}"/*/remapped_nvme; do
+        [ -r "$f" ] && n=$((n + $(cat "$f")))
+    done
+    echo "$n"
+}
+
+# The marker gets Dell's own BIOS steps on screen (parent_menu.py); other
+# vendors name the setting differently, so they get the support message.
+no_target_error() {
+    local n
+    n=$(remapped_nvme_count)
+    [ "$n" -gt 0 ] || error "No target disk found. Is there an internal disk?"
+    grep -qi '^Dell' "${DMI_DIR:-/sys/class/dmi/id}/sys_vendor" 2>/dev/null && echo "[PURPLE-DELL-RAID-ON]" >&2
+    error "No target disk found: BIOS storage mode RAID On hides the internal drive (Intel RST, $n remapped NVMe)"
+}
+
 # Get disk size in human-readable format
 get_disk_size() {
     local disk="$1"
@@ -384,7 +404,7 @@ main() {
     fi
 
     # Find target disk
-    TARGET=$(find_target) || error "No target disk found. Is there an internal disk?"
+    TARGET=$(find_target) || no_target_error
 
     TARGET_SIZE=$(get_disk_size "$TARGET")
     log "Target disk: /dev/$TARGET ($TARGET_SIZE)"

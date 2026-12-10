@@ -40,17 +40,19 @@ def _sleep_text(app):
     return screen
 
 
-def _install(phase, diag=()):
+def _install(phase, diag=(), line=""):
     def make(app):
         from purplecomputer.rooms.parent_menu import InstallProgressScreen
         screen = InstallProgressScreen(app)
         screen._phase, screen._diag_lines = phase, list(diag)
+        screen._handle_line(line)
         return screen
     return make
 
 
 FULL_SCREENS = {"sleep": (_sleep_text, True), "installing": (_install("installing"), True),
-                "install_error": (_install("error"), True), "install_diag": (_install("error", ["diag line"]), False)}
+                "install_error": (_install("error"), True),
+                "install_dell_raid": (_install("error", line="[PURPLE-DELL-RAID-ON]"), True), "install_diag": (_install("error", ["diag line"]), False)}
 
 
 @pytest.mark.parametrize("size", SCREENS)

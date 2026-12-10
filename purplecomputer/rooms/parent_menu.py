@@ -820,6 +820,24 @@ _ETA_CURVE, _ETA_TOTAL_SECS = _build_eta_curve()
 _SENTINEL = Path('/run/purple-install-complete')
 
 
+# install.sh markers for failures with a known cause, and what to tell the parent.
+_KNOWN_FAILURES = {
+    "[PURPLE-CORRUPT-KEY]": (
+        "It looks like the installation data on\nthis Purple Key got damaged. This computer\n"
+        "is fine, and Purple still works from the\nUSB without installing.\n\n"
+        f"Email us for a replacement Key:\n{SUPPORT_EMAIL}"),
+    "[PURPLE-DELL-RAID-ON]": (
+        "A setting on this Dell hides its drive from Purple.\n\n"
+        + "\n".join(step.ljust(44) for step in (  # equal widths keep the centered steps in one column
+            "1. Restart and keep tapping F2.",
+            "2. Find SATA Operation.",
+            "3. Change RAID On to AHCI, then save.",
+            "4. Start from the Purple Key, install again."))
+        + "\n\nDell may warn that Windows will not start.\nThat is OK: installing Purple replaces Windows.\n\n"
+        f"Stuck? Contact us: {SUPPORT_EMAIL}"),
+}
+
+
 class InstallProgressScreen(FullScreen):
     """Runs install.sh on a thread, streams its [PURPLE] lines into a progress
     bar with a speed-calibrated ETA, then hands off to the reboot screen or
@@ -836,7 +854,7 @@ class InstallProgressScreen(FullScreen):
         self._status = "Starting..."
         self._phase = "installing"
         self._log_lines: list = []
-        self._corrupt_key = False
+        self._known_failure = ""
         self._diag_lines: list = []
         self._diag_scroll_pos = 0
         self._scroll_timer = None
@@ -971,8 +989,9 @@ class InstallProgressScreen(FullScreen):
         if clean.startswith("[PURPLE-RETRY]"):
             self._status = "Double-checking with a backup copy..."
             return self.app.invalidate()
-        if clean.startswith("[PURPLE-CORRUPT-KEY]"):
-            self._corrupt_key = True
+        marker = clean.split(" ", 1)[0]
+        if marker in _KNOWN_FAILURES:
+            self._known_failure = _KNOWN_FAILURES[marker]
             return
         if not clean.startswith("[PURPLE]"):
             return
@@ -1121,12 +1140,8 @@ class InstallProgressScreen(FullScreen):
         cx = g.w // 2
         if self._phase == "error":
             g.draw_text("Setup did not finish.", g.vh(4), cx, g.sy(22), "mono-heavy", P.PRIMARY, anchor="center")
-            if self._corrupt_key:
-                summary = ("It looks like the installation data on\nthis Purple Key got damaged. This computer\n"
-                           "is fine, and Purple still works from the\nUSB without installing.\n\n"
-                           f"Email us for a replacement Key:\n{SUPPORT_EMAIL}")
-            else:
-                summary = f"{self._get_error_summary()}\n\nIf this keeps happening,\ncontact us: {SUPPORT_EMAIL}"
+            summary = (self._known_failure
+                       or f"{self._get_error_summary()}\n\nIf this keeps happening,\ncontact us: {SUPPORT_EMAIL}")
             g.draw_markup(summary, g.vh(2.6), g.sx(10), g.sy(30), "mono", P.TEXT, g.vw(80), "center", P.BG, g.vh(0.6))
             draw_key_lines(g, "Press {Enter} for technical details.\n{Esc} to go back. Power button to turn off.", g.vh(2.2),
                            cx, g.sy(78), g.vw(80), P.MUTED, P.BG)

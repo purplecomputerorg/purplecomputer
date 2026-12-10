@@ -142,7 +142,7 @@ def _make_screen():
     screen._status = ""
     screen._phase = "installing"
     screen._log_lines = []
-    screen._corrupt_key = False
+    screen._known_failure = ""
     screen._start_time = 0.0
     screen._creep_t0 = 0.0
     screen._creep_lo = 0
@@ -209,11 +209,13 @@ def test_backup_retry_keeps_progress_and_updates_status():
     assert screen._progress == 70
 
 
-def test_corrupt_key_marker_sets_flag():
+@pytest.mark.parametrize("line, words", [("[PURPLE-CORRUPT-KEY] 1", "replacement Key"),
+                                         ("[PURPLE-DELL-RAID-ON]", "RAID On to AHCI")])
+def test_known_failure_marker_picks_its_message(line, words):
     screen = _make_screen()
-    assert not screen._corrupt_key
-    screen._handle_line("[PURPLE-CORRUPT-KEY] 1")
-    assert screen._corrupt_key
+    assert not screen._known_failure
+    screen._handle_line(line)
+    assert words in screen._known_failure
 
 
 def test_calibration_factor_from_write_time(monkeypatch):

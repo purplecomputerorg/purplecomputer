@@ -115,7 +115,7 @@ const wholeRoom = () => h("figure", {}, h("figcaption", {}, "A whole room: every
   h("button", { type: "button", class: "whole-room", title: "Start with Python", onclick: startPython }, h("pre", {}, ...WHOLE_ROOM)));
 
 // The starters' order on the Rooms page: the liveliest first, and the first FEATURED of them shown big.
-const ORDER = ["story", "explore", "memory", "beats", "garden", "picture-quiz", "picture-keyboard", "snake"];
+const ORDER = ["memory", "explore", "story", "beats", "garden", "picture-quiz", "picture-keyboard", "snake"];
 const FEATURED = 3;
 
 // A small card names its starter, and says what it is only on hover.

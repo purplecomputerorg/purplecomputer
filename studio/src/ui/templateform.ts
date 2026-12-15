@@ -37,7 +37,10 @@ function noteIn(o: Sound, c: Ctx): HTMLElement {
 function sayIn(o: Sound, c: Ctx, hint: string, nameFor: () => string): HTMLElement {
   const voice = o.voice && mine("sounds").includes(o.voice) ? o.voice : "";
   return h("span", { class: "sound-in" }, wordIn(o, c, hint), ...voiceButtons(!!voice, {
-    clip: (clip) => edits(c, () => { o.voice = addRoomData("sounds", nameFor(), encodeWav(clip)).name; })(),
+    clip: (clip) => edits(c, () => {
+      o.voice = addRoomData("sounds", nameFor(), encodeWav(clip)).name;
+      if (voice && voice !== o.voice) dropUnusedSound(voice);
+    })(),
     hear: () => hearRoomSound(voice),
     clear: edits(c, () => { o.voice = ""; dropUnusedSound(voice); }),
   }, c.say));

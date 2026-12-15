@@ -1,14 +1,15 @@
 // A room's knobs as a form: words and emoji as text, colors as swatches, numbers, and lists and dicts as
 // rows that can grow and shrink. Each edit changes the knob in place and calls onEdit.
 import { roomTitle } from "@sdk/pack";
-import { play } from "../audio";
+import { play, type Clip } from "../audio";
 import { isLoud, type Knob, type Lit } from "../knobs";
+import { carryPhrase, isSaid } from "../phrases";
 import { roomLine } from "../roomvoice";
 import { isQuiet, phraseFor, putPhrase, QUIET } from "../state";
 import { addRowButton, ask, field, h, removeButton } from "./dom";
 import { emojiCell, isEmoji, searchEmoji } from "./emojipicker";
 import { isMap, isWorld, legendFor, legendNames, lettersIn, mapPainter } from "./mappainter";
-import { recordButton } from "./record";
+import { listening, recordButton } from "./record";
 import { drumIn, isDrum, pressKeyIn, select, textIn } from "./rulesform";
 
 type Dict = Extract<Lit, { t: "dict" }>;
@@ -85,47 +86,76 @@ function text(v: Str, { onEdit, drums, loud }: Edit): HTMLElement {
   return loud ? spoken(el, v) : el;
 }
 
+// Recordings made before there were words to file them under.
+const wordless = new WeakMap<Str, Clip>();
+
 // Words the room says out loud, read by Purple's room voice or recorded by the family, which Purple then plays instead.
+// Call it after el's own input listener, which puts the new words in the room. A recording stays with its box as the
+// words change; No sound is a silent one, so it does too.
 export function spoken(el: HTMLInputElement | HTMLTextAreaElement, v: Str): HTMLElement {
   const row = h("div", { class: "voice-row" });
   const note = h("span", { class: "dim small" });
   const say = (text: string) => void (note.textContent = text);
   type Voice = "purple" | "mine" | "quiet";
-  const now = (): Voice | undefined => { const p = phraseFor(v.v); return p && (isQuiet(p.clip) ? "quiet" : "mine"); };
-  let voice: Voice = now() ?? "purple";
-  let said = v.v;
+  // The words this box's recording is filed under: the last ones it had, while the box is empty.
+  let at = v.v;
+  const clipNow = () => (v.v.trim() ? phraseFor(v.v)?.clip : undefined) ?? wordless.get(v) ?? (v.v.trim() ? undefined : phraseFor(at)?.clip);
+  const voiceOf = (clip: Clip): Voice => (isQuiet(clip) ? "quiet" : "mine");
+  let wanted: Voice = "purple";
+  const voiceNow = () => { const clip = clipNow(); return clip ? voiceOf(clip) : wanted; };
+  let reworded = false;
   let shown = "";
+  const put = (clip: Clip) => {
+    if (v.v.trim()) { putPhrase(v.v, clip, true); wordless.delete(v); at = v.v; } else wordless.set(v, clip);
+    reworded = false;
+  };
+  const forget = () => {
+    wordless.delete(v);
+    if (v.v.trim()) putPhrase(v.v, null); else if (!isSaid(at)) putPhrase(at, null);
+    at = v.v;
+  };
   const hearPurple = async () => {
     say("Getting Purple's voice ready…");
     const c = await roomLine(v.v);
     say(c ? "" : "Purple's voice didn't load. Try again in a moment.");
     if (c) play(c);
   };
-  const record = () => recordButton((clip) => (v.v.trim() ? (putPhrase(v.v, clip, true), draw()) : say("Type the words first, then record them.")), say, true);
+  const record = recordButton((clip) => { put(clip); wanted = "mine"; draw(); }, say, true);
   const pick = (to: Voice) => async () => {
-    if (now() === "mine" && to !== "mine" && !(await ask("Throw away your recording of these words?", "Throw it away"))) return;
-    if (to !== "mine" || now() === "quiet") putPhrase(v.v, to === "quiet" ? QUIET : null, true);
-    voice = to;
+    const from = voiceNow();
+    if (listening(record) || to === from) return;
+    if (from === "mine" && clipNow() && !(await ask("Throw away your recording of these words?", "Throw it away"))) return;
+    if (clipNow()) forget();
+    if (to === "quiet") put(QUIET);
+    wanted = to;
     draw();
   };
-  const option = (to: Voice, label: string) => h("button", { type: "button", "aria-pressed": String(voice === to), onclick: pick(to) }, label);
+  const option = (to: Voice, label: string) => h("button", { type: "button", "aria-pressed": String(voiceNow() === to), onclick: pick(to) }, label);
+  const noteFor = (voice: Voice, recorded: boolean) => voice === "quiet" ? "The words show on the screen, and nothing is said."
+    : voice === "purple" ? ""
+    : !recorded ? "Press the microphone, read the words, and press it again."
+    : !v.v.trim() ? "Your recording is kept. Type the words that go with it."
+    : reworded ? "The words changed, and your recording is still here. Press the microphone to record it again."
+    : "Press the microphone to record it again.";
   const draw = () => {
-    const recorded = voice === "mine" ? phraseFor(v.v) : undefined;
-    if (`${voice}${!!recorded}` === shown) return;
-    shown = `${voice}${!!recorded}`;
+    if (listening(record)) return;
+    const voice = voiceNow();
+    const recorded = voice === "mine" && !!clipNow();
+    const text = noteFor(voice, recorded);
+    if (`${voice}${recorded}${text}` === shown) return;
+    shown = `${voice}${recorded}${text}`;
     row.replaceChildren(
       h("span", { class: "seg" }, option("purple", "🔊 Purple reads it"), option("mine", "🎤 Your voice"), option("quiet", "🔇 No sound")),
-      ...(voice === "purple" ? [h("button", { class: "rec-mini", title: "Hear Purple read it", "aria-label": "Hear Purple read it", onclick: hearPurple }, "▶")]
-        : recorded ? [h("button", { class: "rec-mini", title: "Hear your recording", "aria-label": "Hear your recording", onclick: () => play(recorded.clip) }, "▶"), record()]
-        : voice === "mine" ? [record()] : []),
+      ...(voice === "purple" ? [h("button", { class: "rec-mini", title: "Hear Purple read it", "aria-label": "Hear Purple read it", onclick: hearPurple }, "▶")] : []),
+      ...(recorded ? [h("button", { class: "rec-mini", title: "Hear your recording", "aria-label": "Hear your recording", onclick: () => play(clipNow()!) }, "▶")] : []),
+      ...(voice === "mine" ? [record] : []),
       note);
-    say(voice === "quiet" ? "The words show on the screen, and nothing is said." : voice === "purple" ? ""
-      : recorded ? "Press the microphone to record it again." : "Press the microphone, read the words, and press it again.");
+    say(text);
   };
-  // No sound follows the words as they're edited; a recording is of the words it was made for, so it doesn't.
   el.addEventListener("input", () => {
-    if (voice === "quiet") { putPhrase(said, null); putPhrase(v.v, QUIET, true); }
-    said = v.v;
+    const early = wordless.get(v);
+    if (early && v.v.trim() && !phraseFor(v.v)) put(early);
+    else if (carryPhrase(at, v.v)) { at = v.v; reworded = true; }
     draw();
   });
   draw();

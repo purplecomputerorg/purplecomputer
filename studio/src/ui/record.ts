@@ -1,12 +1,9 @@
 import { Recorder, decodeToClip, normalize, play, tidy, type Clip } from "../audio";
 import { roomLine } from "../roomvoice";
 import { speakable } from "../speakable";
-import { isQuiet } from "../state";
+import { isQuiet, type Take } from "../state";
 import { filePicker, h } from "./dom";
 import { staysHere } from "./privacy";
-
-// said: the words Purple read, when the clip came from typing.
-type OnClip = (clip: Clip, said?: string) => void;
 
 // Every clip, recorded or chosen, passes through the same tidy and normalize; say tells the family how it went.
 async function finish(blob: Blob, onClip: (clip: Clip) => void, say: (text: string) => void) {
@@ -50,6 +47,9 @@ export function recordButton(onClip: (clip: Clip) => void, say: (text: string) =
   return button;
 }
 
+// Redrawing or leaving a button while it listens would lose what it hears.
+export const listening = (button: HTMLElement) => button.classList.contains("recording");
+
 // Purple's room voice reading words, kept as a clip like any recording.
 async function purpleSays(text: string, say: (text: string) => void): Promise<Clip | null> {
   say("Getting Purple's voice ready…");
@@ -62,53 +62,77 @@ async function purpleSays(text: string, say: (text: string) => void): Promise<Cl
 export interface SoundPick {
   clip?: Clip;
   said?: string;
+  // The recording or typed words not playing now, kept for switching back.
+  other?: Take;
   // What Purple says with the field left empty; without it, the field needs words.
   fallback?: string;
   placeholder: string;
   small?: boolean;
-  onClip: OnClip;
+  onClip: (take: Take, other?: Take) => void;
   onClear?: () => void;
 }
 
 // One control for a sound: Purple's voice reading typed words, or the family's own recording. A new sound plays right away.
-// Typed words are kept when the box is left too, without Say it; the newest words win if Purple is still reading older ones.
+// A recording and typed words are both kept, and the voice picked says which one plays. Typed words are kept when the box is left too, without Say it; the newest words win if Purple is still reading older ones.
 export function soundPicker(o: SoundPick): HTMLElement {
   const box = h("div", { class: "sound-picker" });
   const status = h("div", { class: "status" });
   const say = (text: string) => void (status.textContent = text);
-  let { clip, said } = o;
-  let mine = !!clip && !said;
+  let now: Take | undefined = o.clip && { clip: o.clip, said: o.said };
+  let { other } = o;
+  let mine = !!now && !now.said;
   let reading: { text: string; hear: boolean } | undefined;
-  const recorded = (c: Clip) => { play(c); [clip, said] = [c, undefined]; o.onClip(c); draw(); };
-  const clear = () => { [clip, said] = [undefined, undefined]; o.onClear?.(); };
-  const words = h("input", { type: "text", value: said ?? "", placeholder: o.placeholder, "aria-label": "Words for Purple to say", autocomplete: "off" });
+  const alike = (a: Take | undefined, b: Take) => !!a && !a.said === !b.said;
+  const use = (take: Take) => {
+    if (now && !alike(now, take)) other = now;
+    else if (alike(other, take)) other = undefined;
+    now = take;
+    o.onClip(take, other);
+  };
+  // Taking one away goes back to the other, if there is one.
+  const remove = () => {
+    const back = other;
+    now = other = undefined;
+    if (back) { mine = !back.said; use(back); } else o.onClear?.();
+    draw();
+  };
+  const recorded = (clip: Clip) => { play(clip); use({ clip }); draw(); };
+  const record = recordButton(recorded, say, o.small);
+  const words = h("input", { type: "text", value: now?.said ?? other?.said ?? "", placeholder: o.placeholder, "aria-label": "Words for Purple to say", autocomplete: "off" });
   const read = async (hear: boolean) => {
     const text = words.value.trim();
     if (reading?.text === text) return void (reading.hear ||= hear);
-    const same = text === (said ?? "");
+    const same = text === (now?.said ?? "");
     if (same && !hear) return;
-    if (same && text) return play(clip!);
-    if (!text && !hear) return clear();
+    if (same && text) return play(now!.clip);
+    if (!text && !hear) return remove();
     if (!text && !o.fallback) return say("Type the words first, then press Say it.");
-    const now = reading = { text, hear };
-    const c = await purpleSays(text || o.fallback!, say);
-    if (reading !== now) return;
+    const turn = reading = { text, hear };
+    const clip = await purpleSays(text || o.fallback!, say);
+    if (reading !== turn) return;
     reading = undefined;
-    // Picking Your voice while Purple read leaves the words unkept.
-    if (!c || (mine && !now.hear)) return;
-    if (now.hear) play(c);
-    if (text) { [clip, said] = [c, text]; o.onClip(c, text); } else if (said) clear();
+    if (!clip) return;
+    // Your voice was picked while Purple read: the words wait their turn, and a recording under way isn't disturbed.
+    if (mine) return void (text && (other = { clip, said: text }));
+    if (turn.hear) play(clip);
+    if (text) use({ clip, said: text }); else if (now?.said) remove();
   };
   words.addEventListener("keydown", (e) => e.key === "Enter" && void read(true));
   words.addEventListener("change", () => void read(false));
-  const option = (to: boolean, label: string) => h("button", { type: "button", "aria-pressed": String(mine === to), onclick: () => { mine = to; draw(); } }, label);
+  const pick = (to: boolean) => () => {
+    if (listening(record)) return;
+    mine = to;
+    if (other && !other.said === to) use(other);
+    draw();
+  };
+  const option = (to: boolean, label: string) => h("button", { type: "button", "aria-pressed": String(mine === to), onclick: pick(to) }, label);
   const draw = () => {
-    const yours = mine && clip && !said ? clip : undefined;
+    const yours = mine && now && !now.said ? now.clip : undefined;
     say(mine && !yours ? "Record yourself saying it, or choose a sound file." : "");
     box.replaceChildren(
       h("span", { class: "seg" }, option(false, "🔊 Purple's voice"), option(true, "🎤 Your voice")),
-      mine ? h("div", { class: "row" }, recordButton(recorded, say, o.small), filePicker("audio/*", (f) => finish(f, recorded, say)),
-        ...(yours ? [hear(yours), o.onClear && h("button", { type: "button", class: "x", title: "Remove your recording", "aria-label": "Remove your recording", onclick: () => { clear(); draw(); } }, "×")] : []))
+      mine ? h("div", { class: "row" }, record, filePicker("audio/*", (f) => finish(f, recorded, say)),
+        ...(yours ? [hear(yours), o.onClear && h("button", { type: "button", class: "x", title: "Remove your recording", "aria-label": "Remove your recording", onclick: remove }, "×")] : []))
         : h("div", { class: "type-it" }, words, h("button", { type: "button", class: "btn secondary", onclick: () => read(true) }, "▶ Say it")),
       status);
   };
@@ -123,9 +147,12 @@ export const voiceStays = () => staysHere("Your recordings stay in your browser.
 
 // Words in the family's own voice, played in Purple's place: a microphone, or once recorded, hear it or go back to Purple's voice.
 export function voiceButtons(recorded: boolean, on: { clip: (clip: Clip) => void; hear: () => void; clear: () => void }, say: (text: string) => void): HTMLElement[] {
-  if (!recorded) return [recordButton(on.clip, say, true)];
+  const record = recordButton(on.clip, say, true);
+  if (!recorded) return [record];
+  record.title = "Record it again";
   return [
     h("button", { class: "rec-mini", title: "Hear your recording", "aria-label": "Hear your recording", onclick: on.hear }, "▶"),
+    record,
     h("button", { class: "x", title: "Use Purple's voice", "aria-label": "Use Purple's voice", onclick: on.clear }, "×"),
   ];
 }

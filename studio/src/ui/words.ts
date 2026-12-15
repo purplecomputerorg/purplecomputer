@@ -1,6 +1,7 @@
 import { CORE_EMOJI } from "@sdk/purple/core";
 import { play, previewUrl } from "../audio";
 import { roomLine } from "../roomvoice";
+import { carryPhrase } from "../phrases";
 import { changed, draft, dropPhotos, phraseFor, putPhrase, whileShown, type WordEntry } from "../state";
 import { typedWord, typingKeys, wordProblem } from "../keys";
 import { h, removeButton } from "./dom";
@@ -161,15 +162,15 @@ function wordTable(): HTMLElement {
 
   // A word's recording is the phrase of the word itself: Purple plays it whenever it says the word.
   function rename(entry: WordEntry, word: string) {
-    const p = phraseFor(entry.word);
-    if (p && word !== entry.word) { putPhrase(entry.word, null); putPhrase(word, p.clip, p.kept, p.said); }
+    const was = entry.word;
     entry.word = word;
+    carryPhrase(was, word);
   }
 
   function voice(entry: WordEntry): HTMLElement {
     const p = phraseFor(entry.word);
-    return field("Sound", soundPicker({ clip: p?.clip, said: p?.said, fallback: entry.word, placeholder: `Purple says “${entry.word}”`, small: true,
-      onClip: (clip, said) => draft.words.includes(entry) && putPhrase(entry.word, clip, true, said),
+    return field("Sound", soundPicker({ clip: p?.clip, said: p?.said, other: p?.other, fallback: entry.word, placeholder: `Purple says “${entry.word}”`, small: true,
+      onClip: ({ clip, said }, other) => draft.words.includes(entry) && putPhrase(entry.word, clip, true, said, other),
       onClear: () => putPhrase(entry.word, null) }), `${entry.word}!`);
   }
 

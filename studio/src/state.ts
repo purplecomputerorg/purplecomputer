@@ -19,9 +19,11 @@ export interface Keepable { kept?: boolean; sample?: boolean }
 export interface WordEntry extends Keepable { word: string; emoji: string; means?: string }
 export interface SynonymEntry extends Keepable { alias: string; word: string }
 // said: the words Purple reads, when the family typed them instead of recording.
-export interface Phrase extends Keepable { text: string; clip: Clip; said?: string }
+export interface Take { clip: Clip; said?: string }
+// other: the one not playing, so a recording and typed words never replace each other.
+export interface Phrase extends Keepable, Take { text: string; other?: Take }
 // after: plays once Purple has said the key, else in its place (as letters made before the choice do).
-export interface Letter extends Keepable { clip: Clip; said?: string; after?: boolean }
+export interface Letter extends Keepable, Take { other?: Take; after?: boolean }
 // title: the name as the family typed it, which Purple shows as is; name is its file name in the pack.
 // icon: the emoji the family picked for it; without one Purple shows its base's picture.
 export interface Instrument extends Keepable { name: string; title?: string; base: BaseName; params: Params; icon?: string }
@@ -97,15 +99,15 @@ export function freeName(text: string, taken: (name: string) => boolean, fallbac
   return name;
 }
 // Purple finds a phrase's recording by its words as said, whatever their capitals, so these match the same one.
-const sameWords = (a: string, b: string) => voiceClipFilename(asSaid(a)) === voiceClipFilename(asSaid(b));
+export const sameWords = (a: string, b: string) => voiceClipFilename(asSaid(a)) === voiceClipFilename(asSaid(b));
 export const phraseFor = (text: string) => (text.trim() ? draft.phrases.find((p) => sameWords(p.text, text)) : undefined);
 // "No sound" for some words is a recording of silence: Purple plays a family's recording in place of its own voice.
 export const QUIET: Clip = { samples: new Float32Array(2205), rate: 22050 };
 export const isQuiet = (clip: Clip) => clip.samples.every((s) => s === 0);
 // The family's recording of these words, in place of the one before; null goes back to Purple's voice.
-export function putPhrase(text: string, clip: Clip | null, kept = false, said?: string) {
+export function putPhrase(text: string, clip: Clip | null, kept = false, said?: string, other?: Take) {
   kept ||= !!phraseFor(text)?.kept;
-  draft.phrases = [...draft.phrases.filter((p) => !sameWords(p.text, text)), ...(clip ? [{ text, clip, kept, said }] : [])];
+  draft.phrases = [...draft.phrases.filter((p) => !sameWords(p.text, text)), ...(clip ? [{ text, clip, kept, said, other }] : [])];
   changed();
 }
 // Whether Python names a file, in either quote: picture("dog"), CARDS = ['dog'].

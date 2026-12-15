@@ -152,10 +152,10 @@ export function mapPainter(knob: Lit, legend: () => Map<string, Face>, onEdit: (
 
     const board = (m: number) => {
       const b = h("div", { class: "map-grid" }, ...cells[m].flat());
-      b.style.setProperty("--cols", String(grids[m][0].length));
+      const fit = h("div", { class: "map-fit", style: `--cols: ${grids[m][0].length}; --rows: ${grids[m].length}` }, b);
       const name = maps[m].name;
       const at = opts.atMap?.() ?? "";
-      if (!name || !world) return at ? h("div", { class: "map-one" }, h("div", { class: "map-head" }, at), b) : b;
+      if (!name || !world) return at ? h("div", { class: "map-one" }, h("div", { class: "map-head" }, at), fit) : fit;
       const nameIn = textIn(name.v, (s) => {
         name.v = s;
         tabs[m].textContent = s || "?";
@@ -165,15 +165,15 @@ export function mapPainter(knob: Lit, legend: () => Map<string, Face>, onEdit: (
       // The map holding the hero's start stays, so the room always has somewhere to begin.
       const keep = maps.length === 1 || grids[m].flat().some(only);
       const drop = () => { world.entries.splice(m, 1); view.map = Math.max(0, m - 1); onEdit(); redraw(); };
-      return h("div", { class: "map-one" }, h("div", { class: "map-head" }, nameIn, keep ? "" : removeButton(drop), at), b);
+      return h("div", { class: "map-one" }, h("div", { class: "map-head" }, nameIn, keep ? "" : removeButton(drop), at), fit);
     };
 
     const add = () => {
       if (!world) return "";
       const taken = new Set(maps.map((m) => m.name!.v));
       let n = maps.length + 1;
-      while (taken.has(`map${n}`)) n++;
-      return addRowButton("Add a map", () => { world.entries.push([{ t: "str", v: `map${n}` }, blankMap(world)]); view.map = maps.length; onEdit(); redraw(); });
+      while (taken.has(`Map ${n}`)) n++;
+      return addRowButton("Add a map", () => { world.entries.push([{ t: "str", v: `Map ${n}` }, blankMap(world)]); view.map = maps.length; onEdit(); redraw(); });
     };
     // A world shows one map at a time, picked by name.
     const shown = Math.min(view.map, maps.length - 1);
@@ -189,9 +189,10 @@ export function mapPainter(knob: Lit, legend: () => Map<string, Face>, onEdit: (
       }, face);
     });
     lonely();
-    el.replaceChildren(h("div", { class: "map-brushes" }, ...swatches, ...(opts.more?.() ?? [])), opts.detail?.(view.brush) ?? "",
-      world ? h("div", { class: "map-tabs" }, maps.length > 1 ? h("span", { class: "seg" }, ...tabs) : "", add()) : "", board(shown), note,
-      h("p", { class: "dim small" }, "Pick something above, then click or drag on the map to paint it."));
+    el.replaceChildren(
+      h("div", { class: "map-tools" }, h("div", { class: "map-brushes" }, ...swatches, ...(opts.more?.() ?? [])), opts.detail?.(view.brush) ?? ""),
+      h("div", { class: "map-side" }, world ? h("div", { class: "map-tabs" }, maps.length > 1 ? h("span", { class: "seg" }, ...tabs) : "", add()) : "", board(shown), note,
+      h("p", { class: "dim small" }, "Pick something above, then click or drag on the map to paint it.")));
   };
 
   redraw();

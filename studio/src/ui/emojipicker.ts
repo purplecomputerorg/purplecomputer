@@ -76,7 +76,7 @@ function picturesSection(pick: (name: string) => void, taken: string[]): HTMLEle
 export interface PickOptions { taken?: () => string[]; pictures?: boolean; empty?: string; clear?: string; title?: string; onClose?: () => void; inline?: boolean }
 
 // The live Purple's side paints over anything past this side's edge, so the picker moves left to stay in it.
-function fitInside(pop: HTMLElement, side: Element): void {
+export function fitInside(pop: HTMLElement, side: Element): void {
   const MARGIN = 12;
   const box = side.getBoundingClientRect();
   pop.style.maxWidth = `${box.width - 2 * MARGIN}px`;

@@ -2,6 +2,7 @@
 // cards, the maps to paint (big when wanted), and the sounds. Letters stay in the Python: each new thing gets a
 // free one, and nothing here shows them.
 import type { Knob, Lit } from "../knobs";
+import { openColorPalette } from "./colorpalette";
 import { ask, h, removeButton } from "./dom";
 import { emojiCell, isEmoji, searchEmoji } from "./emojipicker";
 import { isMap, isWorld, legendNames, lettersIn, mapPainter } from "./mappainter";
@@ -54,6 +55,7 @@ export function worldBuilder(knobs: Knob[], onEdit: () => void): HTMLElement | n
   const maps = () => world.entries.map(([, x]) => (x as Rows).items);
   // Which map and brush are picked, kept across redraws and shared with the big map.
   const view = { map: 0, brush: "." };
+  const heroView = { brush: (colors.entries[0]?.[0] as Str | undefined)?.v ?? "." };
   // The painters showing (the page's, and the big one while it's open), redrawn when a look changes.
   const painters = new Set<() => void>();
   let small: (() => void) | null = null;
@@ -145,7 +147,7 @@ export function worldBuilder(knobs: Knob[], onEdit: () => void): HTMLElement | n
       return section("The hero", "Who walks around the world.", top, h("div", { class: "hero-row" }, h("div", { class: "hero-big" }, heroLook(160)),
         h("span", { class: "emoji-wrap" }, cell)));
     }
-    return section("The hero", "Who walks around the world.", top, heroPainter(hero, colors, edited, changed));
+    return section("The hero", "Who walks around the world.", top, heroPainter(hero, colors, heroView, edited, changed));
   };
 
   const mapPart = () => {
@@ -183,9 +185,8 @@ export function worldBuilder(knobs: Knob[], onEdit: () => void): HTMLElement | n
 }
 
 // The hero's drawing as big squares to paint, and its colors as a palette: click a color to paint with it, click it
-// again to change it. Each color's name stays in the Python and shows on hover.
-function heroPainter(hero: Rows, colors: Dict, onPaint: () => void, onChange: () => void): HTMLElement {
-  let brush = colors.entries[0] ? (colors.entries[0][0] as Str).v : ".";
+// again to change it, or + to pick another. Each color's name stays in the Python and shows on hover.
+function heroPainter(hero: Rows, colors: Dict, view: { brush: string }, onPaint: () => void, onChange: () => void): HTMLElement {
   let down = false;
   const entries = () => colors.entries as [Str, Tuple][];
   const colorOf = (l: string) => ((entries().find(([k]) => k.v === l)?.[1].items[1]) as Str | undefined)?.v;
@@ -196,11 +197,11 @@ function heroPainter(hero: Rows, colors: Dict, onPaint: () => void, onChange: ()
     const show = (letter: string) => { cell.style.background = colorOf(letter) ?? ""; };
     show(letterAt(x, y));
     const paint = () => {
-      if (letterAt(x, y) === brush) return;
+      if (letterAt(x, y) === view.brush) return;
       const row = [...hero.items[y].v.padEnd(width, ".")];
-      row[x] = brush;
+      row[x] = view.brush;
       hero.items[y].v = row.join("");
-      show(brush);
+      show(view.brush);
       onPaint();
     };
     cell.addEventListener("pointerdown", (e) => {
@@ -214,39 +215,40 @@ function heroPainter(hero: Rows, colors: Dict, onPaint: () => void, onChange: ()
   }));
   const recolor = (letter: string, color: string) => cells.forEach((row, y) => row.forEach((c, x) => { if (letterAt(x, y) === letter) c.style.background = color; }));
   const palette = h("div", { class: "hero-palette" });
-  const mark = () => palette.querySelectorAll<HTMLElement>("[data-brush]").forEach((b) => b.classList.toggle("on", b.dataset.brush === brush));
+  const mark = () => palette.querySelectorAll<HTMLElement>("[data-brush]").forEach((b) => b.classList.toggle("on", b.dataset.brush === view.brush));
 
   const swatch = ([k, x]: [Str, Tuple], i: number) => {
     const [name, color] = x.items as [Str, Str];
     const dot = h("button", { type: "button", class: "hero-swatch", "data-brush": k.v, title: name.v, "aria-label": name.v, style: `background: ${color.v}` });
-    const picker = h("input", { type: "color", value: color.v, tabindex: -1, "aria-hidden": "true", oninput: () => {
-      color.v = picker.value;
-      dot.style.background = color.v;
-      recolor(k.v, color.v);
-      onPaint();
-    } });
     dot.addEventListener("click", () => {
-      if (brush !== k.v) { brush = k.v; return mark(); }
-      try { picker.showPicker(); } catch { picker.click(); }
+      if (view.brush !== k.v) { view.brush = k.v; return mark(); }
+      openColorPalette(dot, color.v, (c) => {
+        color.v = c;
+        dot.style.background = c;
+        recolor(k.v, c);
+        onPaint();
+      });
     });
     const drop = entries().length > 1 ? h("button", { type: "button", class: "hero-drop", title: "Remove this color", "aria-label": "Remove this color", onclick: () => {
       hero.items.forEach((r) => { r.v = [...r.v].map((l) => (l === k.v ? "." : l)).join(""); });
       colors.entries.splice(i, 1);
-      if (brush === k.v) brush = ".";
+      if (view.brush === k.v) view.brush = ".";
       onChange();
     } }, "×") : null;
-    return h("span", { class: "hero-swatch-wrap" }, dot, picker, drop);
+    return h("span", { class: "hero-swatch-wrap" }, dot, drop);
   };
-  const eraser = h("button", { type: "button", class: "hero-swatch see-through", "data-brush": ".", title: "Eraser", "aria-label": "Eraser", onclick: () => { brush = "."; mark(); } });
+  const eraser = h("button", { type: "button", class: "hero-swatch see-through", "data-brush": ".", title: "Eraser", "aria-label": "Eraser", onclick: () => { view.brush = "."; mark(); } });
   const add = h("button", { type: "button", class: "hero-swatch hero-add", title: "Add a color", "aria-label": "Add a color", onclick: () => {
     const taken = new Set([...entries().map(([k]) => k.v), ...hero.items.flatMap((r) => [...r.v])]);
     const letter = [...HERO_FREE].find((l) => !taken.has(l));
     if (!letter) return;
-    colors.entries.push([str(letter), { t: "tuple", items: [str("color"), str(COLORS.find((c) => !entries().some(([, x]) => (x.items[1] as Str).v === c)) ?? COLORS[0])] }]);
-    brush = letter;
-    onChange();
+    openColorPalette(add, "", (c) => {
+      colors.entries.push([str(letter), { t: "tuple", items: [str("color"), str(c)] }]);
+      view.brush = letter;
+      onChange();
+    });
   } }, "+");
-  palette.replaceChildren(...entries().map(swatch), eraser, add);
+  palette.replaceChildren(...entries().map(swatch), eraser, h("span", { class: "hero-swatch-wrap" }, add));
   mark();
   return h("div", { class: "hero-paint" }, palette, h("div", { class: "hero-grid", style: `--cols: ${width}` }, ...cells.flat()));
 }

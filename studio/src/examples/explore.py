@@ -5,7 +5,7 @@ from purple import *
 # The world's maps, one letter a square, 26 across and 12 down: Y is where the hero starts. A number is a door, and
 # it leads to the other door with the same number: put a 1 on two maps and the hero can walk between them.
 WORLD = {
-    "outside": [
+    "Outside": [
         "TTTTTTTTTTTTTTTTTTTTTTTTTT",
         "T.........T..............T",
         "T..*......T.....~~~......T",
@@ -19,7 +19,7 @@ WORLD = {
         "T..........T.............T",
         "TTTTTTTTTTTTTTTTTTTTTTTTTT",
     ],
-    "cave": [
+    "Cave": [
         "RRRRRRRRRRRRRRRRRRRRRRRRRR",
         "R1,,,,,,RR,,,,,,,,,,,*,,,R",
         "R,,,,,,,RR,,,,RRRR,,,,,,,R",
@@ -64,7 +64,7 @@ HERO = [
 ]
 # The hero's colors, by the letter that paints them on the hero.
 # Labels: letter, name, color
-HERO_COLORS = {"H": ("hair", "#6b3e1e"), "S": ("skin", "#f2c49b"), "K": ("eyes and shoes", "#222222"), "B": ("shirt", "#e0457b")}
+HERO_COLORS = {"H": ("hair", "#3b2466"), "S": ("skin", "#a678d8"), "K": ("eyes and shoes", "#222222"), "B": ("shirt", "#e44444")}
 # An emoji or one of your photos to be the hero instead of the drawing, or nothing to use the drawing.
 HERO_PICTURE = ""
 # How many squares a second the hero walks while an arrow is held, 2 to 15.

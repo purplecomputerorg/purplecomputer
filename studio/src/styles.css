@@ -964,7 +964,7 @@ ol.steps { padding-left: 22px; } ol.steps li { margin-bottom: 6px; }
 .not-in .pack-item { background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); }
 .pack-add { display: inline-flex; align-items: center; gap: 6px; }
 .pack-colors { display: inline-flex; align-items: center; gap: 4px; }
-.map-painter { display: grid; gap: 12px; }
+.map-painter, .map-tools, .map-side { display: grid; gap: 12px; min-width: 0; align-content: start; }
 .map-brushes { display: flex; flex-wrap: wrap; gap: 8px; }
 .map-brush { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; font: inherit; }
 .map-brush.on { border-color: var(--purple); background: var(--fill); }
@@ -978,8 +978,8 @@ ol.steps { padding-left: 22px; } ol.steps li { margin-bottom: 6px; }
 .map-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .map-head > .map-big { margin-left: auto; }
 .map-name { font-weight: 600; }
-.map-painter > .bad:empty { display: none; }
-.map-painter > .bad { color: #b44; margin: 0; }
+.map-side > .bad:empty { display: none; }
+.map-side > .bad { color: #b44; margin: 0; }
 .map-num { position: absolute; right: 1px; bottom: 0; font: 700 9px var(--sans); color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 3px; padding: 0 2px; line-height: 1.3; }
 .legend-key { font: 12px var(--mono, monospace); color: var(--dim); text-align: center; }
 .map-cell.letter { font: 700 13px var(--mono, monospace); color: var(--purple); }
@@ -1051,7 +1051,11 @@ dialog::backdrop { background: rgb(0 0 0 / 0.3); }
 .hero-swatch-wrap { position: relative; display: inline-grid; }
 .hero-swatch { width: 34px; height: 34px; padding: 0; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--line); cursor: pointer; }
 .hero-swatch.on { box-shadow: 0 0 0 3px var(--purple); }
-.hero-swatch-wrap > input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.color-pop { top: 42px; width: max-content; padding: 8px; }
+.color-pop input[type="color"] { width: 26px; height: 26px; border-radius: 50%; background: conic-gradient(#e44444, #ffc83d, #2e9e4f, #1fa5a5, #2e6ae1, #9b4dca, #e44444); }
+.color-pop input[type="color"]::-webkit-color-swatch { opacity: 0; }
+.color-pop input[type="color"]::-moz-color-swatch { opacity: 0; }
+.color-pop [aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--purple); }
 .hero-drop { position: absolute; top: -6px; right: -6px; display: none; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: #fff; font-size: 12px; line-height: 1; cursor: pointer; }
 .hero-swatch-wrap:hover > .hero-drop { display: grid; }
 @media (hover: none) { .hero-swatch.on ~ .hero-drop { display: grid; } }
@@ -1072,11 +1076,22 @@ dialog::backdrop { background: rgb(0 0 0 / 0.3); }
 
 /* The maps, as big as the window */
 .big-map { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgba(20, 10, 35, 0.75); }
-.big-map-inner { width: min(100%, calc((100vh - 200px) * 26 / 12 + 48px)); max-height: 100%; overflow: auto; padding: 16px 20px; border-radius: 16px; background: #fff; display: grid; gap: 12px; }
+/* The whole window, with the map as large as fits in what the tools leave, so nothing scrolls. */
+.big-map-inner { width: 100%; height: 100%; overflow: auto; padding: 16px 20px; border-radius: 16px; background: #fff; display: flex; flex-direction: column; gap: 12px; }
+.big-map .map-painter { flex: 1 0 auto; grid-template-rows: auto minmax(200px, 1fr); align-content: stretch; }
+.big-map :is(.map-side, .map-one, .map-fit) { display: flex; flex-direction: column; min-height: 0; }
+.big-map :is(.map-one, .map-fit) { flex: 1; }
+/* Stacked, a short window scrolls before the map gets narrower than it (72px: the window's edges and padding). */
+.big-map .map-fit { container-type: size; min-height: min(240px, (100vw - 72px) * var(--rows) / var(--cols) + 3px); }
+@media (min-width: 1000px) {
+  .big-map .map-fit { min-height: 0; }
+  .big-map .map-brush > .map-cell { width: 40px; font-size: 26px; }
+  .big-map .map-painter { grid-template: minmax(0, 1fr) / 340px minmax(0, 1fr); gap: 20px; }
+}
 .big-map-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.big-map .map-grid { max-width: none; }
+.big-map .map-grid { max-width: none; width: min(100cqw, (100cqh - 3px) * var(--cols) / var(--rows)); }
+.big-map .map-side > .dim { display: none; }
 .big-map .map-grid > .map-cell { font-size: min(40px, 70cqi / var(--cols)); }
-.big-map .map-brush > .map-cell { width: 40px; font-size: 26px; }
 
 /* Emoji as Purple's own pictures (src/emoji.ts): sized like the text they stand in, at the height Purple
    draws them (1.2em) and on its baseline, whatever box they land in; !important as photo rules (.emoji-cell img) would size them too. */

@@ -7,10 +7,10 @@ import { carryPhrase, isSaid } from "../phrases";
 import { roomLine } from "../roomvoice";
 import { isQuiet, phraseFor, putPhrase, QUIET } from "../state";
 import { addRowButton, ask, field, h, removeButton } from "./dom";
-import { emojiCell, isEmoji, searchEmoji } from "./emojipicker";
+import { emojiCell, isEmoji, searchEmoji, type PickOptions } from "./emojipicker";
 import { isMap, isWorld, legendFor, legendNames, lettersIn, mapPainter } from "./mappainter";
 import { listening, recordButton } from "./record";
-import { drumIn, isDrum, pressKeyIn, select, textIn } from "./rulesform";
+import { drumIn, isDrum, pressKeyIn, select, soundIn, textIn } from "./rulesform";
 
 type Dict = Extract<Lit, { t: "dict" }>;
 type Str = Extract<Lit, { t: "str" }>;
@@ -213,10 +213,11 @@ function focusIfFresh(v: Lit, el: HTMLElement): HTMLElement {
 
 const changed = (ctx: Ctx) => { ctx.redraw(); ctx.onEdit(); };
 const remove = (ctx: Ctx, fn: () => void) => removeButton(() => { fn(); changed(ctx); });
+const addTile = (onclick: (e: MouseEvent) => void) => h("button", { class: "add-slot", title: "Add another", "aria-label": "Add another", onclick }, "+");
 // A tile's "+" sits among the tiles it adds to; rows get a small button under them.
 const addSlot = (ctx: Ctx, push: () => Lit, tile = false) => {
   const onclick = () => { fresh = push(); changed(ctx); };
-  return tile ? h("button", { class: "add-slot", title: "Add another", "aria-label": "Add another", onclick }, "+") : addRowButton("Add another", onclick);
+  return tile ? addTile(onclick) : addRowButton("Add another", onclick);
 };
 
 const row = (...cells: (HTMLElement | null)[]) => h("div", { class: "form-row knob-item" }, ...cells);
@@ -236,8 +237,16 @@ function list(items: Lit[], growable: boolean, ctx: Ctx, labels: string[]): HTML
   const tiles = inline(items);
   // An emoji list never repeats one: it redraws on every pick, so a repeat shows and says so.
   const taken = emojiOnly(items) ? () => items.map((x) => (x as Face).v) : undefined;
-  // A new emoji is one the list doesn't have yet, so closing the picker without a pick leaves no repeat.
-  const add = () => (growable ? addSlot(ctx, () => { items.push((taken && unusedEmoji(taken())) || nextRow(items)); return items.at(-1)!; }, tiles) : null);
+  // An empty tile with the picker open on it: nothing changes until there's a pick, and closing without one puts things back.
+  const pickTile = (onPick: (x: Lit) => void, options: PickOptions = {}) => {
+    const cell = emojiCell("", () => "", (v) => { onPick({ t: isEmoji(v) ? "str" : "picture", v }); changed(ctx); },
+      { pictures: true, empty: "?", onClose: ctx.redraw, ...options });
+    queueMicrotask(() => cell.click());
+    return h("span", { class: "knob-item tile" }, h("span", { class: "emoji-wrap" }, cell));
+  };
+  const addFace = (e: MouseEvent) => (e.currentTarget as HTMLElement).replaceWith(pickTile((x) => items.push(x), { taken }));
+  const add = () => (!growable ? null : taken ? addTile(addFace)
+    : addSlot(ctx, () => { items.push(nextRow(items)); return items.at(-1)!; }, tiles));
   const drop = (i: number) => (growable && items.length > 1 ? remove(ctx, () => items.splice(i, 1)) : null);
   const sub = taken ? { ...ctx, taken, onEdit: () => changed(ctx) } : ctx;
   const repeat = (x: Lit) => !!taken && taken().filter((e) => e === (x as Face).v).length > 1;
@@ -248,13 +257,9 @@ function list(items: Lit[], growable: boolean, ctx: Ctx, labels: string[]): HTML
     const twice = [...new Set(items.filter(repeat).map((x) => (x.t === "picture" ? `The picture "${(x as Face).v}"` : (x as Face).v)))];
     const tilesEl = h("span", { class: "knob-inline" },
       ...items.map((x, i) => h("span", { class: `knob-item tile${repeat(x) ? " bad" : ""}` }, labelled(labels[i], item(x)), drop(i))), add());
-    // An empty slot with the picker open on it: the first pick replaces the list, closing without one keeps it.
     const startOver = (e: MouseEvent) => {
       (e.currentTarget as HTMLElement).hidden = true;
-      const cell = emojiCell("", () => "", (v) => { items.splice(0, items.length, { t: isEmoji(v) ? "str" : "picture", v } as Lit); changed(ctx); },
-        { pictures: true, empty: "?", onClose: ctx.redraw });
-      tilesEl.replaceChildren(h("span", { class: "knob-item tile" }, h("span", { class: "emoji-wrap" }, cell)));
-      cell.click();
+      tilesEl.replaceChildren(pickTile((x) => items.splice(0, items.length, x)));
     };
     const clear = taken && growable && items === ctx.top && items.length > 1
       ? h("button", { type: "button", class: "linkbtn dim small", onclick: startOver }, "Clear and pick your own")
@@ -378,7 +383,9 @@ export function knobsForm(knobs: Knob[], onEdit: () => void): HTMLElement {
   const edited = () => { onEdit(); maps.forEach((m) => m()); };
   return h("div", { class: "card knobs" },
     ...knobs.map((k) => {
-      const one = !nested(k.value) && !(k.value.t === "str" && k.value.v.length > LONG);
+      const drums = DRUMS.test(`${k.about} ${k.labels.join(" ")}`);
+      const sound = drums && k.value.t === "str" && (isDrum(k.value.v) || !k.value.v) ? k.value : undefined;
+      const one = !sound && !nested(k.value) && !(k.value.t === "str" && k.value.v.length > LONG);
       const card = h("section", { class: `knob${one ? " one-line" : ""}` });
       const head = () => h("div", { class: "knob-head" }, h("h2", {}, roomTitle(k.name.toLowerCase().replace(/_/g, "-"))), k.about && h("p", { class: "dim small" }, k.about));
       if (isMap(k.value) || isWorld(k.value)) {
@@ -392,9 +399,9 @@ export function knobsForm(knobs: Knob[], onEdit: () => void): HTMLElement {
       const legend = map && { dict: k.value as Dict, map };
       const by = keyedBy(k.value);
       const range = RANGE.exec(k.about)?.slice(1).map(Number) as [number, number] | undefined;
-      const ctx = { onEdit: edited, redraw: () => redraw(), drums: DRUMS.test(`${k.about} ${k.labels.join(" ")}`), loud: isLoud(k), legend, range,
+      const ctx = { onEdit: edited, redraw: () => redraw(), drums, loud: isLoud(k), legend, range,
         keyedBy: by && { dict: k.value as Dict, legend: by }, top: k.value.t === "list" ? k.value.items : undefined, ...linksOf(k.value) };
-      const redraw = () => card.replaceChildren(head(), editor(k.value, ctx, [], k.labels),
+      const redraw = () => card.replaceChildren(head(), sound ? soundIn(sound, k.name, edited) : editor(k.value, ctx, [], k.labels),
         legend ? h("p", { class: "dim small" }, "The letter beside each thing is how the Python writes it on the map. You only need it if you open the Python.") : "");
       redraw();
       return card;

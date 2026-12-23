@@ -3,7 +3,7 @@
 import type { Knob, Lit } from "../knobs";
 import { h } from "./dom";
 import { spoken } from "./knobsform";
-import { drumIn } from "./rulesform";
+import { soundIn } from "./rulesform";
 
 export type Str = Extract<Lit, { t: "str" }>;
 export type Face = Extract<Lit, { t: "str" | "picture" }>;
@@ -29,9 +29,9 @@ export function wordsIn(v: Str, onEdit: () => void, placeholder = ""): HTMLEleme
   return spoken(el, v);
 }
 
-// A moment's sound, from a knob like FIND_SOUND: none, or a drum or one of the pack's sounds.
+// A moment's sound, from a knob like FIND_SOUND: none, a drum, one of the pack's sounds, or a new recording.
 export function soundRow(label: string, k: Knob | undefined, onEdit: () => void): HTMLElement | null {
   const v = k?.value;
   if (!isStr(v)) return null;
-  return h("label", { class: "sound-row" }, h("span", {}, label), drumIn(v.v, (s) => { v.v = s; onEdit(); }, true));
+  return h("label", { class: "sound-row" }, h("span", {}, label), soundIn(v, k!.name, onEdit));
 }

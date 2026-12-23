@@ -37,6 +37,7 @@ const scenes = ["#pictures", "#words", "#keys", "#instruments", "#colors", "#roo
 await go("#rooms");
 const starters = await p.$$eval(".cards .pick", (els) => els.length);
 for (let i = 0; i < starters; i++) scenes.push({ name: `starter${i}`, open: async () => { await go("#rooms"); await click(".cards .pick", i); await sleep(1500); } });
+scenes.push({ name: "an instrument", open: async () => { await go("#instruments"); await click(".cards .pick", 5); await sleep(800); } });
 scenes.push({ name: "Start with Python", open: async () => { await go("#rooms"); await click(".write-own .btn", "Start with Python"); await sleep(2500); } });
 
 // Runs in the page: elements past their card's or the pane's edge, and boxes that cut off what's inside them.

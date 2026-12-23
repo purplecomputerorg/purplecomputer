@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Clip } from "../src/audio";
+import { readKnobs } from "../src/knobs";
 
 const clipOf = (n: number): Clip => ({ samples: new Float32Array([n]), rate: 22050 });
 const purples = clipOf(0.9);
@@ -13,7 +14,8 @@ vi.mock("../src/audio", async (real) => ({
 }));
 const { play } = await import("../src/audio");
 const { draft, isQuiet, phraseFor, putPhrase, replaceDraft } = await import("../src/state");
-const { spoken } = await import("../src/ui/knobsform");
+const { knobsForm, spoken } = await import("../src/ui/knobsform");
+const { soundIn } = await import("../src/ui/rulesform");
 const { soundPicker } = await import("../src/ui/record");
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -124,5 +126,57 @@ describe("a key's or word's sound", () => {
     expect(playing()).toEqual([{ clip: mine }, typed]);
     $('[aria-label="Remove your recording"]').click();
     expect(playing()).toEqual([typed, undefined]);
+  });
+});
+
+describe("a knob's sound", () => {
+  const sounds = () => draft.roomFiles.map((f) => f.name);
+  function sound(value: string) {
+    const v = { v: value };
+    const write = () => { draft.rooms[0].source = `MATCH_SOUND = "${v.v}"\n`; };
+    draft.rooms = [{ name: "memory", source: "", made: null, kept: true }];
+    write();
+    document.body.append(soundIn(v, "MATCH_SOUND", write));
+    return v;
+  }
+
+  it("records one in place, and a new take replaces the last", async () => {
+    const v = sound("");
+    await record(clipOf(0.1));
+    expect(v.v).toBe("match-sound");
+    expect($<HTMLSelectElement>("select").value).toBe("match-sound");
+    const again = clipOf(0.2);
+    await record(again);
+    expect(heard()).toBe(again);
+    expect(sounds()).toEqual([v.v]);
+    expect($<HTMLSelectElement>("select").value).toBe(v.v);
+  });
+
+  it("keeps a sound the family added themselves when they record over it", async () => {
+    draft.roomFiles = [{ kind: "sounds", name: "bark", data: new Uint8Array([1]), kept: true }];
+    const v = sound("bark");
+    await record(clipOf(0.1));
+    expect(sounds()).toEqual(["bark", v.v]);
+  });
+});
+
+describe("adding to a list of emoji", () => {
+  it("opens the picker and adds nothing until there's a pick", async () => {
+    const knob = readKnobs('CARDS = ["🐶", "🐱"]\n')[0];
+    const cards = () => (knob.value as { items: { v: string }[] }).items.map((x) => x.v);
+    const onEdit = vi.fn();
+    document.body.append(knobsForm([knob], onEdit));
+    const add = async () => { $(".add-slot").click(); await settle(); };
+    await add();
+    expect($(".emoji-pop")).toBeTruthy();
+    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(cards()).toEqual(["🐶", "🐱"]);
+    expect(onEdit).not.toHaveBeenCalled();
+    await add();
+    const first = $(".emoji-grid button");
+    const picked = first.textContent!;
+    first.click();
+    expect(cards()).toEqual(["🐶", "🐱", picked]);
+    expect($(".emoji-pop")).toBeNull();
   });
 });

@@ -6,23 +6,17 @@ from purple import *
 # Press a card's letter to turn it over. Find a pair and you go again.
 # Before the first card, press 1 to 6 for that many players, each finding pairs in their own color.
 
-# The pictures on the cards: emoji, or your pictures, or both. Each game picks PAIRS of them, a pair each.
+# The pictures on the cards: emoji, or your pictures, or both. Each one is a pair to find. With more than 13, each game picks 13 of them.
 CARDS = ["🐶", "🐱", "🦕", "🚂", "🍓", "🌈", "🚀", "🐢", "🍦"]
-# How many pairs to find, 1 to 13.
-PAIRS = 9
-# How many seconds two cards that don't match stay turned over, 0.5 to 5.
-PEEK = 1.5
-# The color under a card turned over but not matched yet.
-TURNED = "#7a5ac8"
-# The drum when a card turns over: one of Purple's drums, one of your sounds, or none.
+# What plays when a card turns over: one of Purple's drums, your own recording, or nothing.
 FLIP_SOUND = ""
-# The drum when a pair is found, or none.
+# What plays when a pair is found: one of Purple's drums, your own recording, or nothing.
 MATCH_SOUND = ""
 
 # Each player's mark, and the color under the pairs they find.
 players = [("🔴", "#e44444"), ("🔵", "#2e6ae1"), ("🟢", "#2e9e4f"), ("🟡", "#e0a020"), ("🟣", "#9b4dca"), ("🟠", "#ec7a1c")]
 rows = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
-cards = random.sample(CARDS, max(1, min(PAIRS, 13, len(CARDS)))) * 2
+cards = random.sample(CARDS, min(13, len(CARDS))) * 2
 random.shuffle(cards)
 # As few rows as fit the cards, each about as full as the others, so the rows end together.
 used = next(n for n in (1, 2, 3) if len(cards) <= sum(len(keys) for keys in rows[:n]))
@@ -42,7 +36,7 @@ def draw():
     for key, face in faces.items():
         x, y = spots[key]
         if key in shown or key in up:
-            grid.floor.set(x, y, shown.get(key, TURNED), size=2)
+            grid.floor.set(x, y, shown.get(key, "#7a5ac8"), size=2)
             grid.set(x, y, face, size=2)
         else:
             grid.floor.erase(x, y)
@@ -73,7 +67,7 @@ def on_key(key):
             if MATCH_SOUND:
                 drum(MATCH_SOUND)
         elif len(up) == 2:
-            after(PEEK, turn_back)
+            after(1.5, turn_back)
     draw()
     if len(shown) == len(faces):
         game_over("All the pairs! Press a key to play again.")

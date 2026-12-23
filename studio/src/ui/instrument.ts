@@ -123,7 +123,7 @@ function editor(inst: Instrument): View {
       "section",
       {},
       tryBar(inst),
-      h("div", { class: "card" }, h("div", { class: "editor-head" }, iconCell, field("Name", nameIn)), h("p", { class: "dim small" }, `Made from Purple's ${base.label}.`)),
+      h("div", { class: "card" }, h("div", { class: "name-row" }, iconCell, field("Name", nameIn)), h("p", { class: "dim small made-from" }, `Made from Purple's ${base.label}.`)),
       h("div", { class: "card" }, h("p", { class: "dim small", style: "margin-top:0" }, "Type on your keyboard to play it. Moving a slider plays the last note again."), sliders, h("div", { class: "row between", style: "margin-top:20px" }, h("button", { class: "linkbtn dim", onclick: reset }, `Back to a plain ${base.label}`))),
     ),
     live: { room: "music", instrument: inst.name },

@@ -4,9 +4,11 @@ import { roomTitle } from "@sdk/pack";
 import { NOTE_INSTRUMENTS, parseNote } from "@sdk/purple/sounds";
 import { normalizeKey } from "../examples";
 import { ACTIONS, BACKGROUNDS, DRUMS, WHENS, type Action, type Rule, type Thing } from "../rules";
-import { draft } from "../state";
+import { encodeWav, play } from "../audio";
+import { draft, whileShown } from "../state";
 import { h } from "./dom";
-import { hearRoomSound } from "./roomfiles";
+import { listening, recordButton } from "./record";
+import { addRoomData, dropUnusedSound, hearRoomSound, soundNames } from "./roomfiles";
 import { keyLabel } from "./stickers";
 
 type Options = [value: string, label: string][];
@@ -62,6 +64,33 @@ export function drumIn(value: string, onPick: (v: string) => void, orNone = fals
   el.value = value;
   el.classList.toggle("bad", !ok(value));
   return el;
+}
+
+// A knob's sound: none, a drum, one of the pack's sounds, or one recorded right here, filed under the knob's name.
+export function soundIn(v: { v: string }, knob: string, onEdit: () => void): HTMLElement {
+  const take = knob.toLowerCase().replace(/_/g, "-");
+  const isTake = (name: string) => name === take || name.startsWith(`${take}-`);
+  const note = h("span", { class: "dim small" });
+  const box = h("span", { class: "sound-pick" });
+  const use = (name: string) => { v.v = name; onEdit(); draw(); };
+  const record = recordButton((clip) => {
+    const before = v.v;
+    use(addRoomData("sounds", take, encodeWav(clip)).name);
+    if (before !== v.v && isTake(before)) dropUnusedSound(before);
+    play(clip);
+  }, (text) => void (note.textContent = text), true);
+  let listed = "";
+  const draw = () => {
+    listed = soundNames().join();
+    note.textContent = soundNames().includes(v.v) ? "" : "or record your own";
+    box.replaceChildren(drumIn(v.v, use, true),
+      ...(soundNames().includes(v.v) ? [h("button", { type: "button", class: "rec-mini", title: "Hear it", "aria-label": "Hear it", onclick: () => hearRoomSound(v.v) }, "▶")] : []),
+      record, note);
+  };
+  // A sound recorded or thrown away elsewhere on the page changes the list here too.
+  whileShown(box, () => { if (!listening(record) && listed !== soundNames().join()) draw(); });
+  draw();
+  return box;
 }
 
 const instruments = (): Options => [...NOTE_INSTRUMENTS, ...draft.instruments.map((i) => i.name)].map((n) => [n, n]);

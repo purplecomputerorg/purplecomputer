@@ -162,6 +162,11 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; background: var(--fil
 
 .back { display: inline-block; margin-bottom: 6px; font-size: 14px; color: var(--dim); text-decoration: none; }
 .back:hover { color: var(--purple); }
+/* An emoji beside a labelled name: both boxes 44px tall on one line, the label above, 10px to the note under them */
+.name-row { display: flex; align-items: flex-end; gap: 10px; }
+.name-row .field { flex: 0 1 20em; min-width: 0; margin: 0; }
+.name-row :is(.emoji-cell, input) { display: block; height: 44px; }
+.made-from { margin: 10px 0 0; }
 .editor-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 14px; margin-bottom: 14px; }
 .tag { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; }
 
@@ -331,8 +336,10 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; background: var(--fil
 .field > span:first-child { display: block; font-size: 12px; font-weight: 600; color: var(--dim); margin-bottom: 5px; }
 input[type="text"], input[type="password"], select, textarea {
   font: inherit; color: var(--text); background: #fff; border: 1.5px solid var(--line); border-radius: 12px;
-  padding: 9px 14px; width: 100%; outline: none;
+  padding: 9px var(--end, 14px) 9px 14px; width: 100%; outline: none;
 }
+/* The browser's own arrow sits against the edge whatever the padding, so ours is drawn 12px in. */
+select { --end: 32px; appearance: none; text-overflow: ellipsis; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23857698' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E") right 12px center / 12px no-repeat; }
 input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus { border-color: var(--border); box-shadow: 0 0 0 4px var(--fill); }
 input.inline, select.inline { width: auto; }
 input[type="color"] { width: 40px; height: 32px; border: none; background: none; padding: 0; cursor: pointer; }
@@ -513,7 +520,7 @@ body .blocklyTooltipDiv { max-width: 280px; padding: 8px 11px; border: 1px solid
 .sheet > .add-row { grid-column: 1 / -1; }
 .sheet input[type="text"] { width: 100%; min-width: 0; }
 .sound-in { display: flex; align-items: center; gap: 6px; }
-.sound-in select { width: 7em; text-overflow: ellipsis; }
+.sound-in select { width: 7.5em; }
 .q-block { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 40px 14px 14px; margin-bottom: 12px; border-radius: 12px; background: var(--bg); }
 .q-block > .x { position: absolute; top: 10px; right: 8px; }
 .q-ask { display: flex; gap: 10px; align-items: center; }
@@ -534,7 +541,7 @@ body .blocklyTooltipDiv { max-width: 280px; padding: 8px 11px; border: 1px solid
 .knob-head h2 { font-size: 15px; letter-spacing: -0.01em; }
 .knob-head p { margin: 2px 0 0; }
 /* Fields in a room's settings and forms are a size smaller than the rest of Studio's, so a row reads as one line */
-:is(.knobs, .form-card) :is(input[type="text"], select, textarea) { font-size: 14px; padding: 6px 10px; border-radius: 10px; }
+:is(.knobs, .form-card) :is(input[type="text"], select, textarea) { font-size: 14px; padding: 6px var(--end, 10px) 6px 10px; border-radius: 10px; }
 .knobs select { max-width: 14em; }
 :is(.knobs, .form-card) input[type="number"].num { width: 4.5em; padding: 6px 8px; font-size: 14px; }
 :is(.knobs, .form-card) .emoji-cell { width: 52px; height: 36px; font-size: 20px; border-radius: 10px; }
@@ -1003,7 +1010,8 @@ dialog::backdrop { background: rgb(0 0 0 / 0.3); }
 :is(.knobs, .form-card) :is(input[type="text"], textarea, select) { min-width: 0; max-width: 100%; }
 .builder .row { flex-wrap: wrap; }
 .sound-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0; }
-.sound-row > span { min-width: 12em; }
+.sound-row > span:first-child { min-width: 12em; }
+.sound-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .builder-part > * + * { margin-top: 10px; }
 
 .story-title .spoken input { width: 100%; font-size: 16px; font-weight: 600; }

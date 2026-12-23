@@ -4,7 +4,7 @@ import { ROOM_FILE_NAME, type RoomFileKind } from "@sdk/pack";
 import { audioContext, decodeToClip, encodeWav, preview } from "../audio";
 import { PICTURE_KINDS, bitmapFromSrc, dataUrl, pictureFailure } from "../photo";
 import { roomFileOf, shelf, shelve, shelveFile, type Shelved } from "../shelf";
-import { changed, draft, freeName, names, type Made, type RoomDraft, type RoomFile } from "../state";
+import { changed, draft, freeName, names, whileShown, type Made, type RoomDraft, type RoomFile } from "../state";
 import { askText, filePicker, h } from "./dom";
 import { recordButton } from "./record";
 
@@ -92,6 +92,7 @@ export function dropUnusedSound(name: string) {
   changed();
 }
 
+export const soundNames = () => draft.roomFiles.filter((f) => f.kind === "sounds").map((f) => f.name);
 export const roomPictures = () => draft.roomFiles.filter((f) => f.kind === "images");
 const urls = new WeakMap<RoomFile, string>();
 const thumb = (f: RoomFile) => {
@@ -162,6 +163,13 @@ export function roomFilesBox(onPick?: (call: string) => boolean, onChange = () =
     changedHere();
   };
   render();
+  // A sound recorded in a form above shows up here too.
+  let listed = soundNames().join();
+  whileShown(box, () => {
+    if (listed === soundNames().join()) return;
+    listed = soundNames().join();
+    render();
+  });
   return Object.assign(box, { refresh: render });
 }
 

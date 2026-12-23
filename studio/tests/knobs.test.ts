@@ -82,7 +82,7 @@ describe("knobs", () => {
       explore: ["WORLD", "THINGS", "GROUND", "HERO", "HERO_COLORS", "HERO_PICTURE", "SPEED", "FIND_SOUND", "DOOR_SOUND", "BUMP_SOUND", "HOME_SOUND"],
       garden: ["SEEDS", "SOIL", "PLANT_SOUND", "GROW_SOUND"],
       beats: ["DRUMS", "SPEED"],
-      memory: ["CARDS", "PAIRS", "PEEK", "TURNED", "FLIP_SOUND", "MATCH_SOUND"],
+      memory: ["CARDS", "FLIP_SOUND", "MATCH_SOUND"],
       story: ["TITLE", "PAGES", "PAGE_SOUND"],
       snake: ["WORDS", "BODY", "SPEED", "LONGEST"],
     });

@@ -79,6 +79,8 @@ Properties that matter:
 
 Two kernels dissolves this, helped by a structural fact: a T2 Mac cannot boot Linux at all until Startup Security Utility is set to No Security. So the machines that need the unsigned kernel are exactly the machines where signature enforcement is already off, and the signed kernel stays the default for everyone else.
 
+The t2 kernel is also the only newer kernel on the Key, so `purple_newkernel_models` routes laptops the stock 6.8 kernel is too old for to it, without the T2 arguments. First case: HP 14-ep2 (Intel N150), which probes no sound card on 6.8 and has working sound on 6.18 (customer report, 2026-12-23). The router only does this when GRUB's `lockdown` variable is not `y`, so with Secure Boot on these laptops still boot the signed kernel, without sound. A signed HWE kernel as the default would remove the need for the list.
+
 ## ISO size: measured, not estimated
 
 The three features add roughly 1.1GB. The current ISO is 5.8GB, mostly dead weight, and two cheap cleanups more than pay for all of it.

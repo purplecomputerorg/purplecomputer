@@ -21,8 +21,8 @@ MODULES_EXTRA=1       # Ubuntu splits most drivers into linux-modules-extra
 MODULE_CHECKS="i915 amdgpu snd_hda_intel"
 SOUND_MODULE_DIR=kernel/sound/pci
 # PC firmware tooling (GRUB, EFI variables, SMBIOS); a Pi has none of those
-BOOT_TOOL_PKGS="efibootmgr grub-pc-bin grub2-common"
-BOOT_TOOL_CMDS="grub-install efibootmgr dmidecode"
+BOOT_TOOL_PKGS="efibootmgr grub-pc-bin grub2-common dosfstools"
+BOOT_TOOL_CMDS="grub-install efibootmgr dmidecode mkfs.vfat"
 BOOT_TOOL_PATHS=/usr/lib/grub/i386-pc
 UKI_CMDS=""
 UKI_PATHS=""
@@ -220,6 +220,10 @@ verify_lean_initrd() {
     fi
     if [ "$BOOT" != pi ] && ! chroot "$MOUNT_DIR" lsinitramfs "/boot/initrd.img-$kver" | grep -q '/fs/exfat/exfat\.ko'; then
         echo "ERROR: initrd.img-$kver has no exfat module, so the initramfs cannot write PURPLE-LOG"
+        exit 1
+    fi
+    if [ "$PURPLE_ARCH" = amd64 ] && ! chroot "$MOUNT_DIR" lsinitramfs "/boot/initrd.img-$kver" | grep -q '/ufs/host/ufshcd-pci\.ko'; then
+        echo "ERROR: initrd.img-$kver has no ufshcd-pci module, so an install on UFS storage cannot boot"
         exit 1
     fi
     log_info "Initrd size ($kver): $(du -h "$MOUNT_DIR/boot/initrd.img-$kver" | cut -f1) (net + gpu modules and unreferenced firmware excluded)"
@@ -819,6 +823,9 @@ LEANINITRD
     # PURPLEUSB is exFAT so boot menus skip it; the initramfs stick report mounts it,
     # and unlike FAT, exfat is a module. The Pi card has no PURPLEUSB.
     [ "$BOOT" = pi ] || echo exfat >> "$MOUNT_DIR/etc/initramfs-tools/modules"
+    # MODULES=most brings ufshcd-core but not the PCI host driver, so an installed
+    # Purple on UFS storage (new budget laptops, e.g. HP 14 N150) never found its root.
+    [ "$PURPLE_ARCH" != amd64 ] || echo ufshcd-pci >> "$MOUNT_DIR/etc/initramfs-tools/modules"
 
     # Rebuild initrd to include casper scripts (installed above, casper-stop neutered)
     KVERS="$KVER"

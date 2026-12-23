@@ -390,6 +390,9 @@ def test_variants_file_is_the_single_source_for_router_and_installer():
     assert 'regexp "$purple_t2_models" "$product"' in router
     assert 'set purple_args="$purple_t2_args"' in router
     assert "MacBookPro1[56]" not in router, "T2 model list duplicated in the router"
+    newkernel = re.search(r'regexp "\$purple_newkernel_models" "\$product"; then\n(?:\s*#.*\n)?(.*)\n', router)
+    assert newkernel and '[ "$lockdown" != "y" ]' in newkernel.group(1), \
+        "the unsigned kernel must not be picked for a non-Mac under Secure Boot"
     for path in ("scripts/test-grub-router.sh", "build-scripts/01-remaster-iso.sh"):
         assert "purple-variants.cfg" in (ROOT / path).read_text(), f"{path} does not ship the variants file"
 
@@ -442,6 +445,8 @@ def test_stick_log_and_purpleusb_partition():
     src_initrd = _build_source()
     assert '[ "$BOOT" = pi ] || echo exfat >> "$MOUNT_DIR/etc/initramfs-tools/modules"' in src_initrd
     assert "/fs/exfat/exfat" in src_initrd, "build must fail if an initrd lacks exfat"
+    assert 'echo ufshcd-pci >> "$MOUNT_DIR/etc/initramfs-tools/modules"' in src_initrd
+    assert "/ufs/host/ufshcd-pci" in src_initrd, "build must fail if an initrd cannot boot from UFS storage"
     assert '-append_partition 3 EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 "$LOG_IMG"' in remaster, \
         "PURPLEUSB must be a Microsoft basic data partition or desktops hide it"
     assert 'label=Start Purple Computer' in remaster

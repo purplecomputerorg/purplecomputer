@@ -693,6 +693,18 @@ main() {
     log "Growing root filesystem to fill disk..."
     resize2fs -f "$ROOT_PART_TMP" || warn "resize2fs failed (install will use golden-image size)"
 
+    # The image's EFI partition is FAT with 512B sectors, which Linux can't mount on a
+    # 4096B-sector drive (UFS, Apple NVMe) and firmware may not read: remake it natively.
+    if [ "$SECTOR_SIZE" != 512 ]; then
+        log "Remaking the EFI partition for ${SECTOR_SIZE}B sectors..."
+        ESP_COPY=$(mktemp -d); mkdir -p /mnt/efi
+        mount -o loop,ro "${PART_PREFIX}1" /mnt/efi && cp -r /mnt/efi/. "$ESP_COPY/" && umount /mnt/efi \
+            && mkfs.vfat -F32 -S "$SECTOR_SIZE" -n PURPLE_EFI "${PART_PREFIX}1" >/dev/null \
+            && mount "${PART_PREFIX}1" /mnt/efi && cp -r "$ESP_COPY/." /mnt/efi/ && umount /mnt/efi \
+            || warn "Could not remake the EFI partition for ${SECTOR_SIZE}B sectors"
+        rm -rf "$ESP_COPY"
+    fi
+
     # ==========================================================================
     # HYBRID BOOT SETUP (UEFI + BIOS) - See guides/nvram-boot-entry.md
     # ==========================================================================

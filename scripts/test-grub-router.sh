@@ -12,19 +12,25 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/boot/grub"
 cp "$REPO/config/grub/purple-variants.cfg" "$WORK/boot/grub/"
-{
-    echo 'serial; terminal_output serial'
-    cat "$REPO/config/grub/purple-router.cfg"
-    echo 'echo "ROUTER variant=[$purple_variant] args=[$purple_args]"; halt'
-} > "$WORK/boot/grub/grub.cfg"
-grub-mkrescue -o "$WORK/router.iso" "$WORK" >/dev/null 2>&1
+# $1.iso runs the router after the GRUB commands in $2.
+mkiso() {
+    {
+        echo "serial; terminal_output serial; $2"
+        cat "$REPO/config/grub/purple-router.cfg"
+        echo 'echo "ROUTER variant=[$purple_variant] args=[$purple_args]"; halt'
+    } > "$WORK/boot/grub/grub.cfg"
+    grub-mkrescue -o "$WORK/$1.iso" "$WORK" >/dev/null 2>&1
+}
+mkiso router ""
+mkiso lockdown "set lockdown=y"
 
 # QEMU wants commas in SMBIOS strings doubled.
 FAILED=0
+ISO=router
 run() {
     local expect="$1" args="$2"; shift 2
     local got
-    got=$(timeout 30 qemu-system-x86_64 -m 256 -cdrom "$WORK/router.iso" -display none \
+    got=$(timeout 30 qemu-system-x86_64 -m 256 -cdrom "$WORK/$ISO.iso" -display none \
         -serial stdio "$@" </dev/null 2>/dev/null | tr -d '\r' | grep -o 'variant=\[[^]]*\] args=\[[^]]*\]' | head -1 || true)
     if [ "$got" = "variant=[$expect] args=[$args]" ]; then
         echo "ok    $* -> $got"
@@ -47,4 +53,9 @@ run ""      "$purple_c2mac_args" -smbios type=1,product=MacBook5,,2
 run ""      ""  -smbios type=1,product=MacBook5,,1
 run ""      ""  -smbios type=1,product=MacBookAir4,,2
 run -i386   "$purple_i386_args" -cpu pentium3
+run -t2     ""  -smbios "type=1,product=HP Laptop 14-ep2xxx"
+run ""      ""  -smbios "type=1,product=HP Laptop 14-dq6xxx"
+ISO=lockdown
+run ""      ""  -smbios "type=1,product=HP Laptop 14-ep2xxx"
+run -t2     "$purple_t2_args" -smbios type=1,product=MacBookAir9,,1
 exit "$FAILED"

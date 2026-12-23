@@ -79,6 +79,8 @@ sync
 
 The third partition is the tiny `bios_grub` region for hybrid UEFI+BIOS boot (see `nvram-boot-entry.md`); root ends 2MiB short of the disk to make room for it. Because `parted` uses byte-based offsets (`MiB`), it computes the correct LBAs for whatever the device's actual logical sector size is. The filesystem data already at byte offset 1MiB (ESP) and 513MiB (root) is left untouched: only the GPT metadata at the start and end of the disk is rewritten.
 
+On a drive whose sectors are not 512 bytes (UFS, Apple NVMe) the installer then remakes the EFI partition: the image's FAT has 512-byte sectors, which Linux refuses to mount on such a drive ("logical sector size too small for device"), so the boot paths were never written. It copies the files out through a loop mount, runs `mkfs.vfat -S` with the drive's sector size, and copies them back. VM record: `vm-install-rehearsal.md`.
+
 This single step fixes three things at once:
 
 1. **4K-sector drives** (Apple NVMe in MBP 2016/2017): GPT now points to the right LBAs.

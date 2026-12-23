@@ -14,6 +14,10 @@
 
 ---
 
+## Public Repo
+
+This repo is public. Nothing private goes in code, docs, comments, tests or commit messages: no customer names, emails or message text (say "customer report" and the date), no secrets, no business or strategy notes. Those live in `~/purple-marketing`.
+
 ## Git Commits
 
 Never run `git commit` directly. Always commit via `/checkpoint <msg>` (you supply the message) or `/wrap` (you draft a 1-2 sentence message from the diff). These come from the [`lanes`](https://github.com/tavinathanson/lanes) tool installed at `~/.claude/`.
@@ -149,7 +153,7 @@ Input is read from evdev (`/dev/input/event*`), never from the terminal or the w
 Both ISOs boot via Casper (Ubuntu's live boot framework). The normal ISO hides the GRUB menu and auto-boots. The debug ISO shows a GRUB menu with verbose boot options.
 
 GRUB picks the kernel per machine via `config/grub/purple-router.cfg`: signed stock, `-t2` (t2linux kernel, by SMBIOS model: T2 Macs, and too-new laptops when Secure Boot is off) or `-i386` (Debian image; `build-scripts/initramfs/purple-live` stands in for casper there). Same snippet on installed systems.
- Verify with `scripts/test-grub-router.sh`; `scripts/test-grub-installed-cfg.sh` runs the installed grub.cfg in QEMU. Design: `docs/plans/hardware-coverage.md`.
+ Verify with `scripts/test-grub-router.sh`; `scripts/test-grub-installed-cfg.sh` runs the installed grub.cfg in QEMU. Design: `docs/plans/hardware-coverage.md`. Posing as a specific laptop (model name, UFS, Secure Boot) in QEMU: `guides/vm-install-rehearsal.md`.
 
 Installation is triggered through the live boot, not a GRUB menu entry. The install flow is:
 1. Live boot starts Purple Computer normally

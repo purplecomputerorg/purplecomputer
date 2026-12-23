@@ -159,7 +159,7 @@ Without the cleanup: 6.9GB / 10.6GB, which rules out 8GB sticks and squeezes 16G
 - **Kernel skew.** t2 kernel is 6.18 against noble's 6.8 and a 2024 `linux-firmware`. The Ice Lake Air (`MacBookAir9,1`) needs i915 DMC firmware, the 15"/16" Pros need amdgpu blobs. Newer kernels fall back through older firmware names, but verify on the bench. Firmware pruning keeps `i915/` and `amdgpu/`; the networking-module prune and `modprobe --dry-run` check must run against both kernel trees.
 - **Audio needs UCM configs.** t2linux's `apple-t2-audio-config` ships ALSA UCM profiles; without them the device appears and pulseaudio has no working profile. The guide doesn't mention this.
 - **Two initrds.** Casper's initrd is kernel-specific; `01-remaster-iso.sh` extracts two kernel/initrd pairs. `apple-bce` is in-tree in the t2 kernel, so udev autoloads it by modalias; no initramfs module list needed unless bench testing says otherwise.
-- **4K-sector SSD.** Already handled: `install.sh` rebuilds the GPT for the real sector size, proven on 2016/2017 TouchBar Macs.
+- **4K-sector SSD.** Already handled: `install.sh` rebuilds the GPT for the real sector size, proven on 2016/2017 TouchBar Macs. Since December 2026 it also remakes the EFI partition with the drive's sector size (UFS laptops; VM record in `guides/vm-install-rehearsal.md`).
 - **Esc key.** Touch Bar Pros have no physical Esc but do have grave/tilde, which keyd already maps to Escape at the kernel level.
 - **Needs hardware.** QEMU can only confirm the t2 kernel boots on a generic VM. Budget one 2018-2020 MacBook Air.
 

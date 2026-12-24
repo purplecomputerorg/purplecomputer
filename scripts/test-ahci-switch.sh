@@ -40,7 +40,7 @@ offered "" "20AMS3RH00" 1.25.0
 #    Each run is one start of OVMF; the variable store carries over. Enter is
 #    typed every second, which is what the result screen waits for.
 "$REPO/build-scripts/efi/build.sh" "$WORK/purple-setvar.efi"
-eval "$(sed -n 's/^set \(purple_ahci_switch_args=\)/\1/p' "$REPO/config/grub/purple-variants.cfg")"
+eval "$(sed -n 's/^set \(purple_ahci_switch_\(undo_\)\?args=\)/\1/p' "$REPO/config/grub/purple-variants.cfg")"
 GUID=4570b7f1-ade8-4943-8dc3-406472842384
 install -m 644 "$FW/edk2-i386-vars.fd" "$WORK/vars.fd"
 mkdir -p "$WORK/esp/boot/grub"
@@ -52,7 +52,7 @@ ovmf() {
         -drive "if=pflash,format=raw,file=$WORK/vars.fd" \
         -drive "format=raw,file=fat:rw:$WORK/esp" -nic none -no-reboot -display none -serial stdio "$@" 2>/dev/null \
         | tr -d '\r' | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' \
-        | grep -o -E 'Done!|already set up|not what Purple expected|So sorry! Purple could not change|Secure Boot is on|NOT-OFFERED|STORED' | head -1 || true)" "$expect"
+        | grep -o -E 'Done![^.]*is back|original setting|Done!|already set up|not what Purple expected|So sorry! Purple could not change|Secure Boot is on|NOT-OFFERED|STORED' | head -1 || true)" "$expect"
 }
 # A 0x48-byte store with $1 at offset 0x44.
 store() { printf 'setvar PchSetup -guid %s -bs -rt -nv =H%0136d%s000000\n' "$GUID" 0 "$1"; }
@@ -60,6 +60,8 @@ shell() { printf '%s\n' "$3" > "$WORK/esp/startup.nsh"; ovmf "$1" "$2"; }
 run="fs0:\\boot\\grub\\purple-setvar.efi"
 shell "Done!"                    "RAID (01) is changed"              "$(store 01)"$'\n'"$run $purple_ahci_switch_args"
 shell "already set up"           "the change survived a restart"     "$run $purple_ahci_switch_args"
+shell "Done! This computer's setting is back" "undo puts RAID (01) back"          "$run $purple_ahci_switch_undo_args"
+shell "original setting"         "undo, second time"                 "$run $purple_ahci_switch_undo_args"
 shell "not what Purple expected" "an unexpected value is left alone" "$(store 02)"$'\n'"$run $purple_ahci_switch_args"
 shell "not what Purple expected" "and is still there afterwards"     "$run $purple_ahci_switch_args"
 shell "So sorry! Purple could not change" "a store this computer lacks"       "$run NoSuchStore 0x44 1 0"
@@ -95,6 +97,8 @@ entry "NOT-OFFERED"       "menu on another laptop"                 ""           
 entry "Secure Boot is on" "menu entry with Secure Boot on"         "set lockdown=y" "${DELL[@]}"
 entry "Done!"             "menu entry passes the table's arguments" ""              "${DELL[@]}"
 entry "already set up"    "menu entry, second time"                ""               "${DELL[@]}"
+entry "Done! This computer's setting is back" "undo entry puts it back"               "set purple_ahci_switch_undo=1" "${DELL[@]}"
+entry "NOT-OFFERED"       "undo entry on another laptop"           "set purple_ahci_switch_undo=1" -smbios "type=1,product=Latitude 5480"
 rm "$WORK/esp/boot/grub/purple-setvar.efi"
 entry "Secure Boot is on" "menu entry when the program will not load" ""            "${DELL[@]}"
 exit "$FAILED"

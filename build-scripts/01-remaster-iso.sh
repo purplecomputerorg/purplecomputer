@@ -398,6 +398,9 @@ submenu "More options (for support)" {
         initrd /casper/initrd$purple_variant
     }
 
+    set purple_ahci_switch_undo=1
+    source /boot/grub/purple-ahci-switch.cfg
+
     menuentry "Test an install failure" {
         set gfxpayload=keep
         linux /casper/vmlinuz$purple_variant boot=$purple_boot $purple_args $purple_debug_args purple.failinstall=1 ---

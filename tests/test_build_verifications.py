@@ -405,10 +405,14 @@ def test_hidden_ahci_switch_ships_on_the_key_and_stays_out_of_ordinary_boots():
     assert 'build-scripts/efi/build.sh "$WORK_DIR/iso-new/boot/grub/purple-setvar.efi"' in remaster
     menu = re.search(r"write_purple_menu_cfg\(\) \{\n(.*?)\nGRUB_MENU\n", remaster, re.DOTALL).group(1)
     assert "source /boot/grub/purple-ahci-switch.cfg" in menu
-    assert remaster.count("purple-ahci-switch.cfg") == 2, "something besides the hold-P menu reads the switch"
+    assert remaster.count("purple-ahci-switch.cfg") == 3, "something besides the hold-P menu reads the switch"
+    more = menu[menu.index('submenu "More options (for support)"'):]
+    assert "set purple_ahci_switch_undo=1\n    source /boot/grub/purple-ahci-switch.cfg" in more, \
+        "the undo line belongs under More options, not beside the change"
     assert "ahci" not in (ROOT / "config" / "grub" / "purple-router.cfg").read_text()
     switch = (ROOT / "config" / "grub" / "purple-ahci-switch.cfg").read_text()
-    assert "if chainloader /boot/grub/purple-setvar.efi $purple_ahci_switch_args; then boot; fi" in switch
+    assert 'if chainloader /boot/grub/purple-setvar.efi "$@"; then boot; fi' in switch
+    assert "purple_setvar $purple_ahci_switch_args" in switch and "purple_setvar $purple_ahci_switch_undo_args" in switch
     assert '[ "$lockdown" != "y" ]' in switch, "the unsigned program must not be tried under Secure Boot"
     assert "build-scripts/efi" in (ROOT / "build-scripts" / "image-lib.sh").read_text(), \
         "a change to the program must bump the image version"

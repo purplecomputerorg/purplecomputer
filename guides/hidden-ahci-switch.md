@@ -12,11 +12,11 @@ For laptops whose setup screen does offer AHCI, the parent changes it there (`[P
 4. A result screen says the setting is changed. Enter restarts.
 5. Start from the Key again and install. Secure Boot can go back on.
 
-Windows will not start after step 3 until the setting is put back, which the same variable write with the values swapped would do; there is no menu entry for that.
+Windows will not start after step 3 until the setting is put back. To undo: start from the Key holding P, open "More options (for support)" and pick the line that ends "put the drive setting back (undo)". It is the same write with the two values swapped, shown on the same laptops, and it also needs Secure Boot off. It only helps before installing, since installing erases Windows.
 
 ## How it fits
 
-- **Table:** `purple_ahci_switch_*` in `config/grub/purple-variants.cfg`: the model, the BIOS versions, and the arguments `STORE OFFSET EXPECT VALUE`. One model today; a second one needs the table to become per-model.
+- **Table:** `purple_ahci_switch_*` in `config/grub/purple-variants.cfg`: the model, the BIOS versions, and the arguments `STORE OFFSET EXPECT VALUE` for the change and for the undo. One model today; a second one needs the table to become per-model.
 - **Menu entry:** `config/grub/purple-ahci-switch.cfg`, sourced only by the hold-P menu (`purple-menu.cfg`). It reads the model and BIOS version from SMBIOS and adds the entry on a match. With Secure Boot on, or if the program will not load, it shows how to turn Secure Boot off, because the next piece is unsigned.
 - **The write:** `build-scripts/efi/purple-setvar.c`, a small UEFI program GRUB chainloads with the table's arguments. It finds the variable by name, changes the byte only if it holds `EXPECT`, writes the variable back with its own attributes, reads it back, shows the result and restarts on Enter. Every refusal says nothing was changed; a write it could not read back says so instead. `VALUE` already there counts as done. It is built by `build-scripts/efi/build.sh` (gnu-efi) during the remaster and lives at `/boot/grub/purple-setvar.efi` on the Key only.
 - **Installer:** `no_target_error` matches the same table, and only while the drive is hidden: a remapped drive ("RAID On"), or no storage controller at all ("Disabled"). A listed model on an unlisted BIOS gets the plain error and the support message, never the "change RAID On to AHCI" steps it cannot follow. Once the switch is done, a missing drive is the ordinary "no internal disk" error.

@@ -1,5 +1,6 @@
 // Purple Computer: changes one byte of a firmware setup variable, but only when
-// it holds the expected value. Run by GRUB with: STORE OFFSET EXPECT VALUE (hex).
+// it holds the expected value. Run by GRUB with: STORE OFFSET EXPECT VALUE (hex),
+// plus the word "undo" when it is putting the original value back.
 // guides/hidden-ahci-switch.md
 #include <efi.h>
 #include <efilib.h>
@@ -24,9 +25,9 @@ static BOOLEAN parse_hex(CHAR16 *s, UINTN *out)
     return digits > 0 && digits <= 8;
 }
 
-// The last four words of the load options: GRUB passes only the arguments, the
-// UEFI shell puts the program name first.
-static BOOLEAN last_four_args(EFI_HANDLE image, CHAR16 *buf, UINTN cap, CHAR16 *argv[4])
+// The last four words of the load options, after dropping a final "undo": GRUB
+// passes only the arguments, the UEFI shell puts the program name first.
+static BOOLEAN last_four_args(EFI_HANDLE image, CHAR16 *buf, UINTN cap, CHAR16 *argv[4], BOOLEAN *undo)
 {
     EFI_LOADED_IMAGE *loaded;
     EFI_GUID proto = LOADED_IMAGE_PROTOCOL;
@@ -44,6 +45,10 @@ static BOOLEAN last_four_args(EFI_HANDLE image, CHAR16 *buf, UINTN cap, CHAR16 *
         if (buf[i] == L' ') {
             buf[i] = 0;
         } else if (i == 0 || buf[i - 1] == 0) {
+            if (StrCmp(&buf[i], L"undo") == 0 || StrnCmp(&buf[i], L"undo ", 5) == 0) {
+                *undo = TRUE;
+                continue;
+            }
             argv[0] = argv[1]; argv[1] = argv[2]; argv[2] = argv[3]; argv[3] = &buf[i];
             argc++;
         }
@@ -67,6 +72,7 @@ static BOOLEAN find_store(CHAR16 *want, CHAR16 *name, EFI_GUID *guid)
 }
 
 #define NEXT_INSTALL L"Press Enter to restart. Then start from the Purple Key\n    again and install Purple."
+#define NEXT_RESTART L"Press Enter to restart."
 #define NEXT_SUPPORT L"Email " SUPPORT L" and we will help.\n\n    Press Enter to restart."
 #define UNCHANGED L"Nothing on this computer was changed.\n    " NEXT_SUPPORT
 
@@ -89,6 +95,7 @@ EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
 {
     static CHAR16 options[256], name[MAX_NAME];
     CHAR16 *argv[4];
+    BOOLEAN undo = FALSE;
     EFI_GUID guid;
     EFI_STATUS status;
     UINT32 attrs;
@@ -98,7 +105,7 @@ EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
     InitializeLib(image, systab);
     uefi_call_wrapper(ST->ConOut->ClearScreen, 1, ST->ConOut);
 
-    if (!last_four_args(image, options, sizeof(options) / sizeof(options[0]), argv)
+    if (!last_four_args(image, options, sizeof(options) / sizeof(options[0]), argv, &undo)
         || !parse_hex(argv[1], &offset) || !parse_hex(argv[2], &expect) || !parse_hex(argv[3], &value)
         || expect > 0xff || value > 0xff) {
         Print(L"    (Technical: usage: STORE OFFSET EXPECT VALUE)\n");
@@ -117,7 +124,8 @@ EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
     }
     Print(L"    (Technical: %s 0x%x is 0x%02x.)\n", name, offset, data[offset]);
     if (data[offset] == value)
-        finish(L"This computer is already set up for Purple.", NEXT_INSTALL);
+        finish(undo ? L"This computer already has its original setting." : L"This computer is already set up for Purple.",
+               undo ? NEXT_RESTART : NEXT_INSTALL);
     if (data[offset] != expect) {
         Print(L"    (Technical: expected 0x%02x.)\n", expect);
         finish(L"So sorry! This computer's settings are not what Purple expected.", UNCHANGED);
@@ -138,5 +146,6 @@ EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
         finish(L"So sorry! This computer did not keep the change.", UNCHANGED);
     }
     Print(L"    (Technical: changed to 0x%02x.)\n", value);
-    finish(L"Done! This computer's setting is changed.", NEXT_INSTALL);
+    finish(undo ? L"Done! This computer's setting is back to how it was." : L"Done! This computer's setting is changed.",
+           undo ? NEXT_RESTART : NEXT_INSTALL);
 }

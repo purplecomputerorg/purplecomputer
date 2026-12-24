@@ -233,29 +233,11 @@ remapped_nvme_count() {
     echo "$n"
 }
 
-# GRUB's `set name=value` files (purple-variants.cfg, purple-cmdline.cfg) as bash variables.
-load_grub_vars() {
-    eval "$(sed -n 's/^set \(purple_[a-z0-9_]*=\)/\1/p' "$@" 2>/dev/null)"
-}
-
-dmi_matches() {
-    [[ "$(cat "${DMI_DIR:-/sys/class/dmi/id}/$1" 2>/dev/null)" =~ $2 ]]
-}
-
-# The markers get BIOS steps on screen (parent_menu.py); other vendors name the
-# setting differently, so they get the support message.
+# The marker gets Dell's own BIOS steps on screen (parent_menu.py); other
+# vendors name the setting differently, so they get the support message.
 no_target_error() {
     local n
     n=$(remapped_nvme_count)
-    # A model whose setup has no AHCI choice: the Key's boot menu changes the
-    # hidden setting on a BIOS version we know (guides/hidden-ahci-switch.md).
-    # Its other choice, "Disabled", turns the controller off: no ahci device.
-    load_grub_vars "${GRUB_VARIANTS:-/boot/grub/purple-variants.cfg}"
-    if [ -n "${purple_ahci_switch_models:-}" ] && dmi_matches product_name "$purple_ahci_switch_models" \
-        && { [ "$n" -gt 0 ] || ! compgen -G "${AHCI_SYSFS:-/sys/bus/pci/drivers/ahci}/*/remapped_nvme" >/dev/null; }; then
-        ! dmi_matches bios_version "$purple_ahci_switch_bios" || echo "[PURPLE-AHCI-SWITCH]" >&2
-        error "No target disk found: this model's BIOS setup has no AHCI choice (Intel RST, $n remapped NVMe)"
-    fi
     [ "$n" -gt 0 ] || error "No target disk found. Is there an internal disk?"
     grep -qi '^Dell' "${DMI_DIR:-/sys/class/dmi/id}/sys_vendor" 2>/dev/null && echo "[PURPLE-DELL-RAID-ON]" >&2
     error "No target disk found: BIOS storage mode RAID On hides the internal drive (Intel RST, $n remapped NVMe)"
@@ -353,7 +335,7 @@ uki_wanted() {
 # Same kernel choice as purple-router.cfg: both read purple-variants.cfg.
 build_uki() {
     local out="$1" variant="" args="" product
-    load_grub_vars /boot/grub/purple-variants.cfg /boot/grub/purple-cmdline.cfg
+    eval "$(sed -n 's/^set \(purple_[a-z0-9_]*=\)/\1/p' /boot/grub/purple-variants.cfg /boot/grub/purple-cmdline.cfg)"
     product=$(cat /sys/class/dmi/id/product_name 2>/dev/null)
     if [[ "$product" =~ $purple_t2_models ]] && [ -f /boot/vmlinuz-t2 ]; then
         variant=-t2

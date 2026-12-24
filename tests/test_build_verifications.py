@@ -399,7 +399,7 @@ def test_variants_file_is_the_single_source_for_router_and_installer():
 
 def test_hidden_ahci_switch_ships_on_the_key_and_stays_out_of_ordinary_boots():
     """guides/hidden-ahci-switch.md: the menu entry and its program are on the Key,
-    only the hold-P menu reads them, and all three users share one table."""
+    only the hold-P menu reads them or mentions them, and the model data is in one table."""
     remaster = (ROOT / "build-scripts" / "01-remaster-iso.sh").read_text()
     assert "/purple-src/config/grub/purple-ahci-switch.cfg" in remaster
     assert 'build-scripts/efi/build.sh "$WORK_DIR/iso-new/boot/grub/purple-setvar.efi"' in remaster
@@ -417,8 +417,11 @@ def test_hidden_ahci_switch_ships_on_the_key_and_stays_out_of_ordinary_boots():
     assert "build-scripts/efi" in (ROOT / "build-scripts" / "image-lib.sh").read_text(), \
         "a change to the program must bump the image version"
     assert "Inspiron" not in switch and "PchSetup" not in switch, "model data belongs in purple-variants.cfg"
-    install = _install_source()
-    assert "Inspiron" not in install and "$purple_ahci_switch_models" in install
+    assert "(risky, ask support first)" in switch
+    parent_menu = (ROOT / "purplecomputer" / "rooms" / "parent_menu.py").read_text()
+    for name, source in (("install.sh", _install_source()), ("parent_menu.py", parent_menu)):
+        assert "ahci_switch" not in source and "AHCI-SWITCH" not in source, \
+            f"{name} must not point anyone at the switch: it is reached from the hold-P menu only"
     assert "gnu-efi" in (ROOT / "build-scripts" / "Dockerfile").read_text()
 
 

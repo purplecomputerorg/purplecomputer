@@ -52,8 +52,7 @@ def _install(phase, diag=(), line=""):
 
 FULL_SCREENS = {"sleep": (_sleep_text, True), "installing": (_install("installing"), True),
                 "install_error": (_install("error"), True),
-                "install_dell_raid": (_install("error", line="[PURPLE-DELL-RAID-ON]"), True),
-                "install_ahci_switch": (_install("error", line="[PURPLE-AHCI-SWITCH]"), True), "install_diag": (_install("error", ["diag line"]), False)}
+                "install_dell_raid": (_install("error", line="[PURPLE-DELL-RAID-ON]"), True), "install_diag": (_install("error", ["diag line"]), False)}
 
 
 @pytest.mark.parametrize("size", SCREENS)

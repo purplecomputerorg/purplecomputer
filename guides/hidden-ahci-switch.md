@@ -4,22 +4,25 @@ Some laptops ship with the storage controller in Intel RST "RAID On" mode, which
 
 For laptops whose setup screen does offer AHCI, the parent changes it there (`[PURPLE-DELL-RAID-ON]` in `parent_menu.py`); nothing here applies.
 
-## What the parent does
+## A support tool, not a parent flow
 
-1. Install fails with no drive found. `install.sh` (`no_target_error`) recognises the model and BIOS version and prints `[PURPLE-AHCI-SWITCH]`; the Parent Menu shows the steps.
+This writes to the laptop's firmware and has not been run on a real 7490, so nothing in Purple points to it: the installer, the Parent Menu and the customer help pages do not mention it, and a failed install on this model shows the ordinary screen. The two menu lines are labelled "(risky, ask support first)". Support decides whether to offer it and sends the steps.
+
+## The steps
+
+1. Install fails with no drive found, and the customer writes in.
 2. In BIOS setup: SATA Operation back to "RAID On" if it was changed, Secure Boot off.
 3. Start from the Purple Key holding P and pick the line named after the laptop.
 4. A result screen says the setting is changed. Enter restarts.
 5. Start from the Key again and install. Secure Boot can go back on.
 
-Windows will not start after step 3 until the setting is put back. To undo: start from the Key holding P, open "More options (for support)" and pick the line that ends "put the drive setting back (undo)". It is the same write with the two values swapped, shown on the same laptops, and it also needs Secure Boot off. It only helps before installing, since installing erases Windows.
+Windows will not start after step 3 until the setting is put back. To undo: start from the Key holding P, open "More options (for support)" and pick the line that ends "put the drive setting back". It is the same write with the two values swapped, shown on the same laptops, and it also needs Secure Boot off. It only helps before installing, since installing erases Windows.
 
 ## How it fits
 
 - **Table:** `purple_ahci_switch_*` in `config/grub/purple-variants.cfg`: the model, the BIOS versions, and the arguments `STORE OFFSET EXPECT VALUE` for the change and for the undo. One model today; a second one needs the table to become per-model.
 - **Menu entry:** `config/grub/purple-ahci-switch.cfg`, sourced only by the hold-P menu (`purple-menu.cfg`). It reads the model and BIOS version from SMBIOS and adds the entry on a match. With Secure Boot on, or if the program will not load, it shows how to turn Secure Boot off, because the next piece is unsigned.
 - **The write:** `build-scripts/efi/purple-setvar.c`, a small UEFI program GRUB chainloads with the table's arguments. It finds the variable by name, changes the byte only if it holds `EXPECT`, writes the variable back with its own attributes, reads it back, shows the result and restarts on Enter. Every refusal says nothing was changed; a write it could not read back says so instead. `VALUE` already there counts as done. It is built by `build-scripts/efi/build.sh` (gnu-efi) during the remaster and lives at `/boot/grub/purple-setvar.efi` on the Key only.
-- **Installer:** `no_target_error` matches the same table, and only while the drive is hidden: a remapped drive ("RAID On"), or no storage controller at all ("Disabled"). A listed model on an unlisted BIOS gets the plain error and the support message, never the "change RAID On to AHCI" steps it cannot follow. Once the switch is done, a missing drive is the ordinary "no internal disk" error.
 
 ## Why other laptops are unaffected
 

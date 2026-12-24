@@ -40,3 +40,5 @@ An ordinary start never reads the menu config or the program. The menu entry exi
 ## Testing
 
 `scripts/test-ahci-switch.sh` (needs gnu-efi; an EFI GRUB for the last part): which faked laptops get the menu entry, what the program does to a variable under OVMF in each case, and the menu entry end to end. `tests/test_install_no_target.py` covers the installer side.
+
+To rehearse a built Key in a VM (`guides/vm-install-rehearsal.md`), pose as the laptop with `-smbios type=1,product="Inspiron 7490" -smbios type=0,version=1.25.0` and create the variable first from the UEFI shell: `setvar PchSetup -guid 4570b7f1-ade8-4943-8dc3-406472842384 -bs -rt -nv =H<0x44 zero bytes>01000000`. The debug ISO shows the menu on every start. On the standard ISO, holding P only reaches GRUB through QEMU's built-in keyboard (leave out `usb-kbd` and send `sendkey p` several times a second from power-on). `-machine pc` has no AHCI controller, which is what the laptop looks like with SATA Operation set to Disabled.

@@ -820,21 +820,34 @@ _ETA_CURVE, _ETA_TOTAL_SECS = _build_eta_curve()
 _SENTINEL = Path('/run/purple-install-complete')
 
 
+def _bios_steps(intro, steps, outro):
+    """Centered text with the numbered steps padded to one width, so they stay in a column."""
+    return (intro + "\n\n" + "\n".join(step.ljust(44) for step in steps) + "\n\n" + outro
+            + f"\n\nStuck? Contact us: {SUPPORT_EMAIL}")
+
+
 # install.sh markers for failures with a known cause, and what to tell the parent.
 _KNOWN_FAILURES = {
     "[PURPLE-CORRUPT-KEY]": (
         "It looks like the installation data on\nthis Purple Key got damaged. This computer\n"
         "is fine, and Purple still works from the\nUSB without installing.\n\n"
         f"Email us for a replacement Key:\n{SUPPORT_EMAIL}"),
-    "[PURPLE-DELL-RAID-ON]": (
-        "A setting on this Dell hides its drive from Purple.\n\n"
-        + "\n".join(step.ljust(44) for step in (  # equal widths keep the centered steps in one column
-            "1. Restart and keep tapping F2.",
-            "2. Find SATA Operation.",
-            "3. Change RAID On to AHCI, then save.",
-            "4. Start from the Purple Key, install again."))
-        + "\n\nDell may warn that Windows will not start.\nThat is OK: installing Purple replaces Windows.\n\n"
-        f"Stuck? Contact us: {SUPPORT_EMAIL}"),
+    "[PURPLE-DELL-RAID-ON]": _bios_steps(
+        "A setting on this Dell hides its drive from Purple.",
+        ("1. Restart and keep tapping F2.",
+         "2. Find SATA Operation.",
+         "3. Change RAID On to AHCI, then save.",
+         "4. Start from the Purple Key, install again."),
+        "Dell may warn that Windows will not start.\nThat is OK: installing Purple replaces Windows."),
+    # guides/hidden-ahci-switch.md
+    "[PURPLE-AHCI-SWITCH]": _bios_steps(
+        "A setting on this Dell hides its drive from Purple.",
+        ("1. Restart and keep tapping F2.",
+         "2. Set SATA Operation to RAID On.",
+         "3. Turn Secure Boot off, then save.",
+         "4. Start from the Purple Key, holding P.",
+         "5. Pick the Dell line, then install again."),
+        "After this Windows will not start. That is OK."),
 }
 
 

@@ -210,7 +210,8 @@ def test_backup_retry_keeps_progress_and_updates_status():
 
 
 @pytest.mark.parametrize("line, words", [("[PURPLE-CORRUPT-KEY] 1", "replacement Key"),
-                                         ("[PURPLE-DELL-RAID-ON]", "RAID On to AHCI")])
+                                         ("[PURPLE-DELL-RAID-ON]", "RAID On to AHCI"),
+                                         ("[PURPLE-AHCI-SWITCH]", "holding P")])
 def test_known_failure_marker_picks_its_message(line, words):
     screen = _make_screen()
     assert not screen._known_failure

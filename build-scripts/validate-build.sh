@@ -101,6 +101,7 @@ check_dockerfile() {
         "wget"
         "rsync"
         "cpio"
+        "gnu-efi"
     )
 
     for dep in "${REQUIRED_DEPS[@]}"; do

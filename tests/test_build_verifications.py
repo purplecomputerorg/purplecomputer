@@ -397,6 +397,27 @@ def test_variants_file_is_the_single_source_for_router_and_installer():
         assert "purple-variants.cfg" in (ROOT / path).read_text(), f"{path} does not ship the variants file"
 
 
+def test_hidden_ahci_switch_ships_on_the_key_and_stays_out_of_ordinary_boots():
+    """guides/hidden-ahci-switch.md: the menu entry and its program are on the Key,
+    only the hold-P menu reads them, and all three users share one table."""
+    remaster = (ROOT / "build-scripts" / "01-remaster-iso.sh").read_text()
+    assert "/purple-src/config/grub/purple-ahci-switch.cfg" in remaster
+    assert 'build-scripts/efi/build.sh "$WORK_DIR/iso-new/boot/grub/purple-setvar.efi"' in remaster
+    menu = re.search(r"write_purple_menu_cfg\(\) \{\n(.*?)\nGRUB_MENU\n", remaster, re.DOTALL).group(1)
+    assert "source /boot/grub/purple-ahci-switch.cfg" in menu
+    assert remaster.count("purple-ahci-switch.cfg") == 2, "something besides the hold-P menu reads the switch"
+    assert "ahci" not in (ROOT / "config" / "grub" / "purple-router.cfg").read_text()
+    switch = (ROOT / "config" / "grub" / "purple-ahci-switch.cfg").read_text()
+    assert "if chainloader /boot/grub/purple-setvar.efi $purple_ahci_switch_args; then boot; fi" in switch
+    assert '[ "$lockdown" != "y" ]' in switch, "the unsigned program must not be tried under Secure Boot"
+    assert "build-scripts/efi" in (ROOT / "build-scripts" / "image-lib.sh").read_text(), \
+        "a change to the program must bump the image version"
+    assert "Inspiron" not in switch and "PchSetup" not in switch, "model data belongs in purple-variants.cfg"
+    install = _install_source()
+    assert "Inspiron" not in install and "$purple_ahci_switch_models" in install
+    assert "gnu-efi" in (ROOT / "build-scripts" / "Dockerfile").read_text()
+
+
 def test_core2_nvidia_macs_boot_without_the_lapic_timer():
     """MacBookAir3,2 lost 2m44s of every boot asleep with no timer to wake it;
     GRUB and the UKI must both pass the flag, and only to those models."""

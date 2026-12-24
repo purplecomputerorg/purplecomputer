@@ -6,9 +6,9 @@
 # touching none of these cannot change what a customer runs.
 image_paths() {
     local repo="$1"
-    grep -o '/purple-src/[^ "$)]*' "$repo/build-scripts/00-build-golden-image.sh" \
-        | sed 's|/purple-src/||; s|/\*.*||'
-    printf '%s\n' build-scripts/00-build-golden-image.sh build-scripts/01-remaster-iso.sh \
+    grep -oh '/purple-src/[^ "$)]*' "$repo/build-scripts/00-build-golden-image.sh" \
+        "$repo/build-scripts/01-remaster-iso.sh" | sed 's|/purple-src/||; s|/\*.*||'
+    printf '%s\n' build-scripts/00-build-golden-image.sh build-scripts/01-remaster-iso.sh build-scripts/efi \
         build-scripts/build-all.sh build-scripts/build-in-docker.sh build-scripts/config.sh \
         build-scripts/Dockerfile build-scripts/install.sh build-scripts/image-lib.sh \
         purplecomputer/__init__.py

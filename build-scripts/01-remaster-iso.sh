@@ -343,6 +343,8 @@ menuentry "Start Purple normally" {
     initrd /casper/initrd$purple_variant
 }
 
+source /boot/grub/purple-ahci-switch.cfg
+
 submenu "More options (for support)" {
     # For testing a Key that will still ship: nopersistent keeps casper from
     # making or using its log partition, purple.nowrite=1 stops Purple's own
@@ -706,7 +708,9 @@ SOURCES_EOF
     GRUB_CFG="$WORK_DIR/iso-new/boot/grub/grub.cfg"
     if [ -f "$GRUB_CFG" ]; then
         log_info "Replacing GRUB config with Purple boot menu..."
-        cp /purple-src/config/grub/purple-router.cfg /purple-src/config/grub/purple-variants.cfg "$WORK_DIR/iso-new/boot/grub/"
+        cp /purple-src/config/grub/purple-router.cfg /purple-src/config/grub/purple-variants.cfg \
+            /purple-src/config/grub/purple-ahci-switch.cfg "$WORK_DIR/iso-new/boot/grub/"
+        /purple-src/build-scripts/efi/build.sh "$WORK_DIR/iso-new/boot/grub/purple-setvar.efi"
 
         # Backup original
         cp "$GRUB_CFG" "${GRUB_CFG}.orig"

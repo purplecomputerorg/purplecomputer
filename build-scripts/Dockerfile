@@ -25,6 +25,11 @@ RUN sed -i "s|http://archive.ubuntu.com|${APT_MIRROR}|g" /etc/apt/sources.list.d
     grub-efi-ia32-bin \
     grub-pc-bin \
     mtools \
+    # purple-setvar.efi (build-scripts/efi/)
+    gcc \
+    libc6-dev \
+    binutils \
+    gnu-efi \
     # Disk utilities
     zstd \
     gdisk \

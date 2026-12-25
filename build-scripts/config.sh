@@ -65,7 +65,8 @@ pi_in_full_build() {
 
 # pi_image_for_commit <short hash>: newest full (not --fast) Pi image of that commit, or nothing.
 pi_image_for_commit() {
-    ls -t "$OUTPUT_DIR"/purple-pi-*-"$1".img.xz 2>/dev/null | head -1
+    # ls fails on no match, which under the callers' pipefail would kill them silently
+    { ls -t "$OUTPUT_DIR"/purple-pi-*-"$1".img.xz 2>/dev/null || true; } | head -1
 }
 
 # planned_build_stem <commit> [name]: path stem (no variant suffix) a build of

@@ -54,8 +54,10 @@ run ""      ""  -smbios type=1,product=MacBook5,,1
 run ""      ""  -smbios type=1,product=MacBookAir4,,2
 run -i386   "$purple_i386_args" -cpu pentium3
 run -t2     ""  -smbios "type=1,product=HP Laptop 14-ep2xxx"
-run ""      ""  -smbios "type=1,product=HP Laptop 14-dq6xxx"
+run -t2     ""  -smbios "type=1,product=HP Laptop 14-dq6xxx"
+run ""      ""  -smbios "type=1,product=HP Laptop 14-dq2xxx"
 ISO=lockdown
 run ""      ""  -smbios "type=1,product=HP Laptop 14-ep2xxx"
+run ""      ""  -smbios "type=1,product=HP Laptop 14-dq6xxx"
 run -t2     "$purple_t2_args" -smbios type=1,product=MacBookAir9,,1
 exit "$FAILED"

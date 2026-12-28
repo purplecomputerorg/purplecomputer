@@ -15,6 +15,17 @@ All three binaries come from Ubuntu's official `shim-signed` and `grub-efi-amd64
 
 `mmx64.efi` (MOK Manager) is also placed alongside shim in every EFI directory. Shim loads it by relative path if a user needs to enroll custom keys. We don't use MOK, but shipping it prevents shim from erroring on machines that trigger the enrollment flow.
 
+## Laptops that only trust Windows
+
+Shim starts only where the firmware trusts Microsoft's third-party certificate. Some new laptops ship without it: the bench HP 14-dq6012dx trusts only "Windows UEFI CA 2023" and "Microsoft Windows Production PCA 2011". Seen so far on consumer HPs sold since 2025 (14-dq6, 17-cp3; the 14-ep2 shows the same screen).
+
+- **What the parent sees:** the laptop's own "Secure Boot Violation" or "Invalid signature detected" screen when picking the Purple Key. Nothing on the Key runs, so Purple cannot show a message of its own.
+- **The fix:** turn Secure Boot off in the laptop's settings. No signed chain from any Linux starts on these laptops. Parent steps: purplecomputer.org/secure-boot.
+- **To check a laptop:** `strings /sys/firmware/efi/efivars/db-* | grep -i "CA 20"` from Purple's terminal. "Microsoft Corporation UEFI CA 2011" in the list means today's Key starts with Secure Boot on.
+- **In QEMU:** `guides/vm-install-rehearsal.md` shows how to give OVMF the same certificate list.
+
+Our shim is signed under the 2011 certificate only, so a laptop that trusts just the newer "Microsoft UEFI CA 2023" would refuse it too. None has been seen. What was tested for that case: `docs/plans/secure-boot-certificates.md`.
+
 ## Where the binaries live
 
 | Context | EFI paths | Source |
@@ -52,6 +63,8 @@ The ISO's EFI partition is built fresh at remaster time (`01-remaster-iso.sh` st
 The installed system's EFI partition uses the same signed binaries from the golden image build. These are copied to four paths for hardware compatibility (see CLAUDE.md "UEFI Boot" section). Since the installed system has Ubuntu's apt repos, a future `apt upgrade` of `shim-signed` would also update the binaries, though Purple Computer doesn't run unattended updates.
 
 ## Troubleshooting
+
+**"Secure Boot Violation" or "Invalid signature detected" on a new laptop that never worked:** Its firmware does not trust the certificate shim is signed under. See "Laptops that only trust Windows" above.
 
 **"Security Violation" on a machine that previously worked:** The machine received a firmware or Windows Update that revoked the shim version on the USB. Rebuild the ISO with current packages and reflash.
 

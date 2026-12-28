@@ -246,6 +246,7 @@ Yes, on most hardware. Purple Computer's USB uses the latest Ubuntu signed shim,
 
 - **Surface devices with recent firmware**: a 2023+ firmware update introduced "NX mode" which can cause the MOK (Machine Owner Key) enrollment screen to freeze. Workaround: disable Secure Boot entirely in Surface UEFI.
 - **Some Acer laptops**: Secure Boot settings are grayed out until a Supervisor Password is set (see Acer section above).
+- **New HP laptops (2025 on)**: models like the HP Laptop 14-dq6 and 17-cp3 trust only Microsoft's Windows certificate, so they refuse the Purple Key with "Secure Boot Violation" or "Invalid signature detected". Disable Secure Boot: F10 at power-on, then type the number HP shows after the restart. Parent page: purplecomputer.org/secure-boot. Background: `guides/secure-boot.md`.
 - **Very old UEFI implementations**: some 2012-2013 era firmware doesn't trust the Ubuntu shim. Disable Secure Boot if the USB fails to appear.
 - **Custom/unsigned kernels**: if we ship a T2-patched kernel or any non-Ubuntu-signed kernel, Secure Boot must be disabled on that machine.
 

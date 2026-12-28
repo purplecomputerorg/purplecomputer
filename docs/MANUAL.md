@@ -393,7 +393,7 @@ In Rufus, pick "DD Image mode" if it asks how to write the ISO.
 3. Select USB device
 4. System boots into installer automatically
 
-**Note:** Secure Boot can remain enabled on most systems.
+**Note:** Secure Boot can remain enabled on most systems. Some new HP laptops refuse the Key until it is off: `guides/secure-boot.md`.
 
 ### Installation Process
 
@@ -698,6 +698,7 @@ build-scripts/
 - Works on most systems: shim + GRUB + mmx64.efi signed boot chain
 - Binaries updated to latest Ubuntu versions at build time (avoids SBAT revocation)
 - No MOK enrollment required
+- Not on laptops whose firmware trusts only Microsoft's Windows certificate (some HPs sold since 2025): Secure Boot must be off there
 
 ### Size Reference
 

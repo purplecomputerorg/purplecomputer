@@ -9,7 +9,7 @@ Firmware behavior at cold boot is wildly inconsistent:
 - **Modern UEFI PCs** (Lenovo/HP/Surface/newer Dell, 2015+) auto-scan the ESP for `/EFI/BOOT/BOOTX64.EFI` and boot it. UEFI path is sufficient.
 - **Strict older UEFI PCs** (Dell Latitude E6420-era, 2011-2013) only honor NVRAM `BootOrder`. Without a NVRAM entry they cold-boot to a blinking cursor. UEFI path alone is insufficient.
 - **Legacy/CSM-mode firmwares** (those older Dells often default to Legacy-first; some budget laptops are Legacy-only) never enter UEFI mode on internal HDD attempts. They read MBR and jump to BIOS boot code. **Only the BIOS path works here.**
-- **Pre-T2 Intel Macs** (2006-2017) honor our NVRAM entry on the units tested (a 2010 Air boots `Boot0000 PurpleOS`, `BootCurrent` confirms it) and fall through to `/EFI/BOOT/BOOTX64.EFI` when they don't.
+- **Pre-T2 Intel Macs** (2006-2017) honor our NVRAM entry on the units tested (2010 and 2011 Airs boot `Boot0000 PurpleOS` by default) and fall through to `/EFI/BOOT/BOOTX64.EFI` when they don't. One field exception is under "Why Macs get a UKI".
 
 Covering all of these requires both a UEFI bootloader on the ESP and a BIOS bootloader in MBR + `bios_grub` partition.
 
@@ -46,7 +46,13 @@ One `grub.cfg`, byte-identical on the ESP (`/EFI/ubuntu/`, the signed GRUB's com
 
 ## Why Macs get a UKI (Layer 7)
 
-Apple's EFI on 2009-2010 machines reads files through GRUB's small block reads at well under 1 MB/s, so 50MB of kernel and initrd took minutes (`docs/plans/macbook5-slow-boot.md`), while the same firmware loads a PE binary itself quickly (that is how macOS boots). Intel Macs have no Secure Boot to satisfy, so the firmware can load our unsigned image directly. `install.sh` gates on `sys_vendor` Apple, 64-bit UEFI and Secure Boot off, builds the UKI from the same kernel choice as `purple-router.cfg` (both read `purple-variants.cfg`) and the same command line as GRUB (`purple-cmdline.cfg`), and keeps shim + GRUB as the second NVRAM entry and the `/EFI/BOOT/BOOTX64.EFI` fallback. If the UKI fails to load or the NVRAM entry is lost, the machine boots the slower GRUB path, never nothing. `purple-boot-timing` reports which path booted.
+Apple's EFI on 2009-2010 machines reads files through GRUB's small block reads at well under 1 MB/s, so 50MB of kernel and initrd took minutes (`docs/plans/macbook5-slow-boot.md`), while the same firmware loads a PE binary itself quickly (that is how macOS boots). Intel Macs have no Secure Boot to satisfy, so the firmware can load our unsigned image directly. `install.sh` gates on `sys_vendor` Apple, 64-bit UEFI and Secure Boot off, builds the UKI from the same kernel choice as `purple-router.cfg` (both read `purple-variants.cfg`) and the same command line as GRUB (`purple-cmdline.cfg`), and keeps shim + GRUB as the second NVRAM entry and the `/EFI/BOOT/BOOTX64.EFI` fallback. If the UKI fails to load or the NVRAM entry is lost, the tested machines boot the slower GRUB path. `purple-boot-timing` reports which path booted.
+
+**Which path booted.** `BootCurrent` is not reliable on Apple firmware: a 2011 Air reported `BootCurrent: 0000` after booting `Boot0080` from the Option picker. Use `purple-boot-timing`, or `/proc/cmdline`: GRUB adds `BOOT_IMAGE=`, the UKI does not.
+
+**Reinstalls leave Apple's pointer stale.** `install.sh` remakes the partition table on every install, so the ESP gets a new partition GUID each time. Apple's own entries (`Boot0080`, `BootFFFF`) keep pointing at whatever they pointed at before: an erased macOS volume, or an earlier Purple ESP if someone Control-selected "EFI Boot" in the Option picker. `install.sh` does not touch them. A MacBookAir4,1 on 2017 firmware (`MBA41.88Z.007B.B00`) booted the UKI through both stale states, confirmed from `/proc/cmdline` each time: a first install, 2.0 over v1, and a reinstall after a Control-select (2026-12-28).
+
+**One field exception.** A customer's MacBookAir4,1 on 2012 firmware (`MBA41.88Z.0077.B0F`, 2GB) sat on the firmware's blank pre-boot screen after reinstalling over an earlier Purple, with a valid UKI entry first in `BootOrder`. It did not fall through to GRUB. The cause is not known and the same model on newer firmware did not reproduce it. Recovery: hold Option at the chime, then hold Control and pick "EFI Boot". That sets `BootOrder` to `0080` alone, pointing at `/EFI/BOOT/BOOTX64.EFI`, and the Mac boots by shim + GRUB from then on. The next install puts the UKI entry first again.
 
 Layer 4 requires `efibootmgr` in the live environment — added to the golden image package list.
 Layer 6 requires `grub-pc-bin` (provides `grub-install --target=i386-pc` and `/usr/lib/grub/i386-pc/*.mod`) — also added to the golden image.
@@ -94,5 +100,5 @@ sudo dd if=/dev/$TARGET bs=446 count=1 2>/dev/null | xxd | head -2   # MBR shoul
 
 ## Future work
 
-- **Auto-boot Purple on Mac dual-boot installs** (macOS kept alongside Purple): needs `bless --setBoot` (macOS-only) or rEFInd. Whether `efibootmgr` entries win over a blessed macOS volume is untested; on wiped-disk installs Apple EFI does honor them (`BootCurrent: 0000` = our entry on MacBook5,2 and MacBookAir3,2). Out of scope — wiped-internal Mac installs already cold-boot Purple via ESP fallback.
+- **Auto-boot Purple on Mac dual-boot installs** (macOS kept alongside Purple): needs `bless --setBoot` (macOS-only) or rEFInd. Whether `efibootmgr` entries win over a blessed macOS volume is untested; on wiped-disk installs Apple EFI does honor them (the UKI boots by default on MacBookAir3,2 and MacBookAir4,1). Out of scope — wiped-internal Mac installs already cold-boot Purple via ESP fallback.
 - **Conservative NVRAM cleanup** (delete stale `Boot####` entries pointing to removed disks, delete `dump-type0-*` efivars): considered and deferred. Low payoff for the E6420 (its issue is legacy-mode firmware, not NVRAM clutter) and adds brick risk.

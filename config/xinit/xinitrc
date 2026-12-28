@@ -153,6 +153,7 @@ PURPLE_EXIT=$?
 xlog "Purple exited with code $PURPLE_EXIT"
 
 # Restart Purple (keeps X running for fast restart without screen flash).
-# If X itself crashes, this script exits and systemd restarts the whole service.
+# If X itself crashes, xinit kills this script and exits 0; the service's
+# Restart=always then starts the whole session again.
 xlog "Restarting xinitrc"
 exec "$0"

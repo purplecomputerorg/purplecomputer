@@ -13,9 +13,11 @@
 # Boot logging is ALWAYS on (not gated on debug flag): these timestamps are
 # the only evidence we have when a customer reports a slow or hung live boot.
 
-BOOT_LOG_TMP=/tmp/purple-boot.log
+# The three overrides exist for tests/test_wait_display.py.
+SYS=${PURPLE_SYS:-/sys}
+BOOT_LOG_TMP=${PURPLE_BOOT_LOG:-/tmp/purple-boot.log}
 BOOT_LOG_PERSIST=/var/log/purple/boot.log
-MAX_WAIT=15
+MAX_WAIT=${PURPLE_WAIT_MAX:-15}
 
 # Ensure persistent log dir exists. On the standard ISO /var/log is tmpfs so
 # this is effectively write-to-tmpfs; on the debug ISO /var/log is on the
@@ -28,7 +30,7 @@ mkdir -p /var/log/purple 2>/dev/null || true
 # and lose information if we rotated unconditionally:
 #   1. Purple-internal restart: xinitrc does `exec "$0"` on every Purple exit.
 #      (Handled: xinitrc does not rotate at all; only this script does.)
-#   2. purple-x11.service restart: Restart=on-failure + StartLimitBurst=3
+#   2. purple-x11.service restart: Restart=always + StartLimitBurst=3
 #      means this ExecStartPre runs up to 3 times per boot. We must not
 #      rotate on attempts 2 and 3 or we lose attempt 1's log, which is
 #      usually the most interesting one when diagnosing a hang.
@@ -57,21 +59,21 @@ log() {
     logger -t purple-boot -- "$msg" 2>/dev/null || true
 }
 
-# gpu: the card sits on a PCI display-class device, or is an SoC GPU (a
-# platform device, e.g. Raspberry Pi vc4). firmware: the firmware framebuffer
-# (simpledrm), which the primary GPU's driver removes. other: e.g. a USB
+# firmware: the firmware framebuffer (simpledrm), which the primary GPU's
+# driver removes. Told by its driver, never by where it sits: since kernel 6.11
+# it is a child of the PCI graphics device it draws on, so by path alone it
+# looks like the real GPU, the wait ends at once, and X dies when i915 replaces
+# it (HP 14 N150 on 6.18). gpu: the card sits on a PCI display-class device, or
+# is an SoC GPU (a platform device, e.g. Raspberry Pi vc4). other: e.g. a USB
 # display such as the T2 Touch Bar (appletbdrm).
 card_kind() {
     local dir
-    dir=$(readlink -f "/sys/class/drm/$1/device")
-    case "$dir" in /sys/devices/platform/*)
-        case "$(basename "$(readlink -f "$dir/driver")")" in
-            simple-framebuffer|simpledrm|ofdrm) echo firmware ;;
-            *) echo gpu ;;
-        esac
-        return ;;
+    dir=$(readlink -f "$SYS/class/drm/$1/device")
+    case "$(basename "$(readlink -f "$dir/driver")")" in
+        simple-framebuffer|simpledrm|ofdrm|efi-framebuffer|vesa-framebuffer) echo firmware; return ;;
     esac
-    while [ -n "$dir" ] && [ "$dir" != /sys/devices ]; do
+    case "$dir" in "$SYS"/devices/platform/*) echo gpu; return ;; esac
+    while [ -n "$dir" ] && [ "$dir" != "$SYS/devices" ]; do
         case "$(cat "$dir/class" 2>/dev/null)" in 0x03*) echo gpu; return ;; esac
         dir=${dir%/*}
     done
@@ -81,7 +83,7 @@ card_kind() {
 # Print "name status kind" for each DRM connector
 connectors() {
     local f name st kind
-    for f in /sys/class/drm/card*-*/status; do
+    for f in "$SYS"/class/drm/card*-*/status; do
         [ -f "$f" ] || continue
         name=${f%/status}; name=${name##*/}
         st=$(cat "$f" 2>/dev/null)

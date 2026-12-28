@@ -550,6 +550,17 @@ static int test_wait_tears_down_xorg_after_enter(void) {
     return 1;
 }
 
+static int test_holds_x_down_before_killing_it(void) {
+    mock.find_xorg_pid = 77;
+    char *argv[] = {"purple-reboot", NULL};
+    run_main(1, argv);
+    ASSERT(strcmp(mock.opened_paths[0], "/run/purple-reboot-mount/going-down") == 0,
+           "going-down flag should be the first thing opened, before Xorg is killed");
+    ASSERT(mock.write_lens[0] == 1 && mock.write_data[0][0] == '1',
+           "flag file should be made non-empty");
+    return 1;
+}
+
 static int test_sync_before_every_reboot(void) {
     char *argv[] = {"purple-reboot", NULL};
     run_main(1, argv);
@@ -580,8 +591,8 @@ static int test_poweroff_falls_back_to_sysrq_o_without_install_message(void) {
     char *argv[] = {"purple-reboot", "--poweroff", NULL};
     run_main(2, argv);
     ASSERT(was_opened("/proc/sysrq-trigger"), "should try sysrq");
-    ASSERT(mock.write_count == 2 && strcmp(mock.write_data[1], "o") == 0,
-           "only writes are sysrq '1' then 'o' (power off)");
+    ASSERT(mock.write_count == 3 && strcmp(mock.write_data[2], "o") == 0,
+           "only writes are the going-down flag, then sysrq '1' and 'o' (power off)");
     ASSERT(!find_write_anywhere("installed successfully"),
            "power off must not show the install message");
     ASSERT(!mock.reached_pause_loop, "power off exits instead of holding tty2");
@@ -622,6 +633,7 @@ int main(void) {
     RUN_TEST(test_no_xorg_skips_teardown);
     RUN_TEST(test_retry_reboot_tears_down_respawned_xorg);
     RUN_TEST(test_wait_tears_down_xorg_after_enter);
+    RUN_TEST(test_holds_x_down_before_killing_it);
     RUN_TEST(test_sync_before_every_reboot);
     RUN_TEST(test_poweroff_powers_off_not_reboots);
     RUN_TEST(test_poweroff_waits_given_delay_first);

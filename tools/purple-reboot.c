@@ -190,6 +190,20 @@ static int xorg_alive(int pid) {
     return !(p && p[1] == ' ' && p[2] == 'Z');
 }
 
+/* purple-x11.service restarts X whenever it exits (Restart=always), which
+ * would put a fresh X on the GPU about 2s after stop_xorg, under reboot(2).
+ * Making this file non-empty trips the unit's ConditionFileNotEmpty=!, so
+ * systemd leaves X down. purple-stage-reboot creates it empty at boot on this
+ * binary's own tmpfs; if it is missing we go ahead as before. */
+#define GOING_DOWN "/run/purple-reboot-mount/going-down"
+static void hold_x_down(void) {
+    int fd = pr_open(GOING_DOWN, O_WRONLY);
+    if (fd < 0)
+        return;
+    pr_write(fd, "1", 1);
+    pr_close(fd);
+}
+
 /* Kill Xorg and wait for real process death (DRM master released) before
  * reboot(2), so the GPU driver is not mid-render during kernel shutdown.
  * Deterministic poll, not a fixed sleep; bounded at ~7s, then reboot
@@ -308,13 +322,14 @@ int purple_reboot_main(int argc, char **argv) {
     if (preview_requested())
         return 0;
 
+    hold_x_down();
     stop_xorg();
     pr_sync();
     pr_reboot(cmd);
 
     /* reboot() should never return on success.
-     * If we're here, something went wrong. Try harder. Kill X again first:
-     * purple-x11.service (Restart=on-failure, RestartSec=2) may have
+     * If we're here, something went wrong. Try harder. Kill X again first,
+     * in case hold_x_down found no file and purple-x11.service (RestartSec=2)
      * respawned it with a fresh GL context during the failed attempt. */
     pr_sleep(1);
     stop_xorg();

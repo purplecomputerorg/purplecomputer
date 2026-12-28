@@ -16,7 +16,10 @@ After=keyd.service
 Requires=purple-splash.service
 # Don't start in installer mode
 ConditionKernelCommandLine=!purple.install=1
-# Rate limit for Restart=on-failure below. These are Unit-section keys: systemd
+# purple-reboot kills X before reboot(2) and writes to this file first, so the
+# Restart=always below does not bring X back under the reboot.
+ConditionFileNotEmpty=!/run/purple-reboot-mount/going-down
+# Rate limit for Restart=always below. These are Unit-section keys: systemd
 # ignores them in the service section ("Unknown key name ... ignoring"), which
 # left the limit inert and X restarting forever instead of showing the error
 # screen. The window covers 3 attempts that each spend purple-wait-display's
@@ -61,8 +64,13 @@ TTYVTDisallocate=no
 # Don't let this service block shutdown. Default is 90s which causes
 # the system to hang on a purple screen for 90s if something is stuck.
 TimeoutStopSec=10
-# Restart on failure (replaces manual fail counter). Rate limit is in [Unit].
-Restart=on-failure
+# Restart whenever X goes away. Not on-failure: when the X server dies under
+# it, xinit prints "connection to X server lost" and exits 0, which on-failure
+# reads as a clean stop and leaves a black screen for good (HP 14 N150, 2026-12).
+# A stop we ask for (shutdown, the failure screen's mask) is never restarted,
+# and purple-reboot's kill is held down by the condition in [Unit].
+# Rate limit is in [Unit].
+Restart=always
 # systemd 254+ defaults to RestartMode=normal, which fires OnFailure= on every
 # failed attempt; the failure screen's Conflicts= then cancelled the retry.
 RestartMode=direct

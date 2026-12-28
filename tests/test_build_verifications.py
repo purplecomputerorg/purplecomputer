@@ -126,6 +126,26 @@ def test_x11_service_start_limit_keys_are_in_unit_section():
             f"{key} still under [Service]"
 
 
+def test_x11_service_restarts_after_a_clean_exit():
+    """When the X server dies under it, xinit prints 'connection to X server
+    lost' and exits 0 (checked against xinit with a killed Xvfb). Under
+    Restart=on-failure that read as a clean stop: black screen until power off."""
+    unit = (ROOT / "config" / "systemd" / "purple-x11.service").read_text()
+    assert re.findall(r"^Restart=(.*)$", unit, re.M) == ["always"]
+
+
+def test_x11_service_stays_down_once_purple_reboot_kills_x():
+    """purple-reboot kills Xorg so the GPU is idle at reboot(2). Restart=always
+    would bring X back ~2s later, during the sync, unless the unit's condition
+    sees the file purple-reboot writes to and purple-stage-reboot creates."""
+    flag = "/run/purple-reboot-mount/going-down"
+    unit = (ROOT / "config" / "systemd" / "purple-x11.service").read_text()
+    assert f"ConditionFileNotEmpty=!{flag}\n" in unit.split("[Service]", 1)[0]
+    assert f'#define GOING_DOWN "{flag}"' in (ROOT / "tools" / "purple-reboot.c").read_text()
+    stage = (ROOT / "scripts" / "purple-stage-reboot.sh").read_text()
+    assert "DIR=/run/purple-reboot-mount" in stage and ': > "$DIR/going-down"' in stage
+
+
 def test_x11_failure_screen_is_an_onfailure_unit():
     """As an ExecStopPost the failure screen was killed by TimeoutStopSec=10
     while it waited for Enter, so 'press Enter to show details' did nothing.

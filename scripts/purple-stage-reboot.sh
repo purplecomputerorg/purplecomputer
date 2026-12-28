@@ -10,3 +10,6 @@ mkdir -p "$DIR"
 mount -t tmpfs -o size=1M,exec,suid tmpfs "$DIR"
 cp /opt/purple/bin/purple-reboot "$DIR/purple-reboot"
 chmod 4755 "$DIR/purple-reboot"
+# Empty until purple-reboot writes to it; purple-x11.service will not start X
+# once it has content (ConditionFileNotEmpty=!).
+: > "$DIR/going-down"

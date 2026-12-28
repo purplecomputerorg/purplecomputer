@@ -8,6 +8,7 @@ switch-on-connect drop-in without failing tests.
 import functools
 import importlib.util
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -415,6 +416,35 @@ def test_variants_file_is_the_single_source_for_router_and_installer():
         "the unsigned kernel must not be picked for a non-Mac under Secure Boot"
     for path in ("scripts/test-grub-router.sh", "build-scripts/01-remaster-iso.sh"):
         assert "purple-variants.cfg" in (ROOT / path).read_text(), f"{path} does not ship the variants file"
+
+
+def test_newkernel_gpu_list_is_what_only_the_newer_kernel_drives(tmp_path):
+    alias = "alias pci:v00008086d0000{}sv*sd*bc03sc*i* {}\n".format
+    stock = tmp_path / "stock"
+    newer = tmp_path / "newer"
+    # 64A0 is xe only, and the image has no xe firmware; 1002:46D5 is not Intel.
+    stock.write_text(alias("5916", "i915") + alias("10D3", "e1000e"))
+    newer.write_text(alias("5916", "i915") + alias("46D3", "i915") + alias("64A0", "xe") + alias("10D4", "e1000e")
+                     + "alias pci:v00001002d000046D5sv*sd*bc*sc*i* i915\n")
+    script = str(ROOT / "build-scripts" / "newkernel-gpus.sh")
+    out = subprocess.run([script, str(stock), str(newer)], capture_output=True, text=True, check=True).stdout
+    assert out == "set purple_newkernel_gpus='^(46d3)8086$'\n"
+    same = subprocess.run([script, str(newer), str(newer)], capture_output=True, text=True, check=True).stdout
+    assert same == "", "a chip the stock i915 drives must not be listed"
+
+
+def test_router_picks_the_newer_kernel_by_graphics_chip_only_without_secure_boot():
+    router = (ROOT / "config" / "grub" / "purple-router.cfg").read_text()
+    rule = re.search(r'if \[ (.*) \]; then\n\s*source /boot/grub/purple-newkernel-gpus\.cfg', router)
+    assert rule, "router does not read the generated chip list"
+    for guard in ('-f /boot/grub/purple-newkernel-gpus.cfg', '-z "$purple_variant"', '"$lockdown" != "y"'):
+        assert guard in rule.group(1), f"chip rule lost its guard: {guard}"
+    golden = (ROOT / "build-scripts" / "00-build-golden-image.sh").read_text()
+    assert "newkernel-gpus.sh" in golden and "purple-newkernel-gpus.cfg" in golden
+    assert "EFI/ubuntu/x86_64-efi" in golden and "setpci.mod" in golden, \
+        "the installed system needs setpci.mod beside the signed GRUB"
+    remaster = (ROOT / "build-scripts" / "01-remaster-iso.sh").read_text()
+    assert "purple-newkernel-gpus.cfg" in remaster and "setpci.mod" in remaster
 
 
 def test_hidden_ahci_switch_ships_on_the_key_and_stays_out_of_ordinary_boots():

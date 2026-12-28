@@ -81,6 +81,8 @@ Two kernels dissolves this, helped by a structural fact: a T2 Mac cannot boot Li
 
 The t2 kernel is also the only newer kernel on the Key, so `purple_newkernel_models` routes laptops the stock 6.8 kernel is too old for to it, without the T2 arguments. First case: HP 14-ep2 (Intel N150), which probes no sound card on 6.8 and has working sound on 6.18 (customer report, 2026-12-23). The HP 14-dq6 (also N150) shows the same on 6.8 (customer report, 2026-12-25) and is on the list, not yet tried on 6.18. The cause is graphics: 6.8's `i915` has no PCI ID for the N150 (`46D3`, `46D4`; 6.18 has both), the screen runs on the firmware framebuffer (Device info shows `None-1`), and the SOF sound driver defers forever with "init of i915 and HDMI codec failed". The router only does this when GRUB's `lockdown` variable is not `y`, so with Secure Boot on a listed laptop would boot the signed kernel, without sound. On the real laptops that case does not come up: the bench 14-dq6012dx trusts no third-party certificate, so its firmware refuses the Key until Secure Boot is off (`guides/secure-boot.md`), and from then on the router gives it 6.18. A signed HWE kernel as the default would remove the need for the list, and would not change the Secure Boot step.
 
+The router no longer needs a laptop's name for this. The build compares the two kernels' driver tables (`build-scripts/newkernel-gpus.sh`) and writes `purple-newkernel-gpus.cfg`: the Intel graphics chips that 6.18's `i915` drives and 6.8's does not (8 with the current kernels: the N150's two, Arrow Lake, two Arc cards). Chips only 6.18's `xe` drives (Lunar Lake, Panther Lake, Battlemage) are left out: `xe` cannot start without its firmware, and the image prunes `lib/firmware/xe`, so they keep the stock kernel and the firmware's screen. GRUB reads the chip at `00:02.0`, where Intel graphics always sits, with `setpci`, and picks `-t2` on a match. A laptop whose graphics 6.8 drives is not on the list and boots as before. Under Secure Boot the rule is skipped, and GRUB refuses `setpci` there anyway. `setpci` is not built into the signed GRUB: the Key carries the module in `/boot/grub/x86_64-efi` and the installed system gets a copy beside GRUB on the boot partition. The 32-bit UEFI GRUB (`BOOTIA32.EFI`) has it built in, since it loads no modules from disk. Checked in QEMU only; not yet read on a real laptop, so the two HPs stay on `purple_newkernel_models` until one is.
+
 ## ISO size: measured, not estimated
 
 The three features add roughly 1.1GB. The current ISO is 5.8GB, mostly dead weight, and two cheap cleanups more than pay for all of it.
@@ -187,6 +189,18 @@ Without the cleanup: 6.9GB / 10.6GB, which rules out 8GB sticks and squeezes 16G
 4. **32-bit payload.** No hardware dependency, can run alongside T2.
 
 All four are features, so they land on main and ship in a new ISO rather than via `release-pick`.
+
+## New laptops not covered yet
+
+Each of these starts or half-works today. None has a customer report behind it unless noted; add support when one arrives, with that laptop (or its Support Info photo) to test against.
+
+| Laptop | What happens today | Why | What support would take |
+|---|---|---|---|
+| Intel Lunar Lake, Battlemage, Panther Lake graphics (Core Ultra 200V and newer) | Stock kernel on the firmware screen; sound likely missing. Assumed from the drivers, not seen on hardware. | 6.8's `i915` has no driver. 6.18's `xe` does, but the image prunes `lib/firmware/xe`, so the chip list leaves them out. | Keep `xe` in `FIRMWARE_KEEP_DIRS`, count `xe` in `build-scripts/newkernel-gpus.sh`, test picture and sound on a real one. |
+| New Intel graphics with Secure Boot on (N150, Arrow Lake) | Signed stock kernel, no sound. | The newer kernel is unsigned. | A signed newer kernel on the Key (Ubuntu HWE, or Debian's per `docs/plans/secure-boot-certificates.md`). |
+| Firmware that trusts only Microsoft's Windows certificate (HP 14-dq6, 17-cp3; customer reports 2026-12) | Refuses the Key until Secure Boot is off, then works. | No Linux shim is signed for it. | Nothing on our side; the parent step is documented (`guides/secure-boot.md`). |
+| Firmware that trusts only the 2023 third-party certificate | Would refuse the Key. None seen. | Our shim is signed under the 2011 certificate only. | The two-door layout in `docs/plans/secure-boot-certificates.md`. |
+| Too-new parts other than Intel graphics (touchpad or keyboard controllers, sound chips) | Stock kernel; that part does not work. | 6.18 knows about 300 device IDs that 6.8 does not, and the router only checks graphics. | Add the model to `purple_newkernel_models`, or widen the chip check once a case shows which part matters. |
 
 ## Open questions
 

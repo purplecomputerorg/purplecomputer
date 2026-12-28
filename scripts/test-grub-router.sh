@@ -23,6 +23,12 @@ mkiso() {
 }
 mkiso router ""
 mkiso lockdown "set lockdown=y"
+# QEMU's display adapter (1234:1111) sits where Intel graphics does, at 00:02.0.
+echo "set purple_newkernel_gpus='^(46d3|1111)1234\$'" > "$WORK/boot/grub/purple-newkernel-gpus.cfg"
+mkiso newgpu ""
+mkiso newgpu-lockdown "set lockdown=y"
+echo "set purple_newkernel_gpus='^(46d3|46d4)8086\$'" > "$WORK/boot/grub/purple-newkernel-gpus.cfg"
+mkiso oldgpu ""
 
 # QEMU wants commas in SMBIOS strings doubled.
 FAILED=0
@@ -60,4 +66,12 @@ ISO=lockdown
 run ""      ""  -smbios "type=1,product=HP Laptop 14-ep2xxx"
 run ""      ""  -smbios "type=1,product=HP Laptop 14-dq6xxx"
 run -t2     "$purple_t2_args" -smbios type=1,product=MacBookAir9,,1
+ISO=newgpu
+run -t2     ""  -smbios type=1,product=20AMS3RH00
+run -t2     "$purple_t2_args" -smbios type=1,product=MacBookAir9,,1
+run -i386   "$purple_i386_args" -cpu pentium3
+ISO=newgpu-lockdown
+run ""      ""  -smbios type=1,product=20AMS3RH00
+ISO=oldgpu
+run ""      ""  -smbios type=1,product=20AMS3RH00
 exit "$FAILED"

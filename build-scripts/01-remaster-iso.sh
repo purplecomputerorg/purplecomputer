@@ -631,6 +631,9 @@ SOURCES_EOF
         cp -L "$SQEXT/boot/initrd.img$variant" "$WORK_DIR/iso-new/casper/initrd$variant"
         log_info "  Kernel${variant}: $(readlink "$SQEXT/boot/vmlinuz$variant")"
     done
+    cp "$SQEXT/boot/grub/purple-newkernel-gpus.cfg" "$WORK_DIR/iso-new/boot/grub/"
+    [ -f "$WORK_DIR/iso-new/boot/grub/x86_64-efi/setpci.mod" ] \
+        || { echo "ERROR: the Key has no setpci.mod for the router's graphics chip check"; exit 1; }
 
     rm -rf "$SQEXT"
 

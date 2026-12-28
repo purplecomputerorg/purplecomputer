@@ -376,13 +376,16 @@ EOF
     # config points $prefix at a disk with no i386-efi tree, nothing else loads.
     grub-mkimage -O i386-efi -p /EFI/ubuntu -o "$BUILD_DIR/signed-efi/BOOTIA32.EFI" \
         normal configfile linux search search_fs_file search_label search_fs_uuid part_gpt part_msdos \
-        fat ext2 iso9660 regexp cpuid smbios test echo sleep halt true minicmd efifwsetup all_video efi_gop efi_uga gfxterm
+        fat ext2 iso9660 regexp cpuid smbios setpci test echo sleep halt true minicmd efifwsetup all_video efi_gop efi_uga gfxterm
     cp "$BUILD_DIR/signed-efi/BOOTIA32.EFI" "$MOUNT_DIR/boot/efi/EFI/BOOT/"
 
     # The signed GRUB (and BOOTIA32.EFI) has prefix=/EFI/ubuntu compiled in and
     # sources grub.cfg from there, whichever directory shim loaded it from.
-    mkdir -p "$MOUNT_DIR/boot/efi/EFI/ubuntu"
+    mkdir -p "$MOUNT_DIR/boot/efi/EFI/ubuntu/x86_64-efi"
     cp "$MOUNT_DIR/boot/grub/grub.cfg" "$MOUNT_DIR/boot/efi/EFI/ubuntu/grub.cfg"
+    # The router reads the graphics chip with setpci, which the signed GRUB
+    # does not have built in (the Key carries it in /boot/grub/x86_64-efi).
+    cp /usr/lib/grub/x86_64-efi/setpci.mod "$MOUNT_DIR/boot/efi/EFI/ubuntu/x86_64-efi/"
 }
 
 prune_firmware() {
@@ -856,6 +859,11 @@ LEANINITRD
         verify_lean_initrd "$T2_KVER"
         ln -sf "vmlinuz-$T2_KVER" "$MOUNT_DIR/boot/vmlinuz-t2"
         ln -sf "initrd.img-$T2_KVER" "$MOUNT_DIR/boot/initrd.img-t2"
+        mkdir -p "$MOUNT_DIR/boot/grub"
+        /purple-src/build-scripts/newkernel-gpus.sh "$MOUNT_DIR/lib/modules/$KVER/modules.alias" \
+            "$MOUNT_DIR/lib/modules/$T2_KVER/modules.alias" > "$MOUNT_DIR/boot/grub/purple-newkernel-gpus.cfg"
+        grep -q 46d3 "$MOUNT_DIR/boot/grub/purple-newkernel-gpus.cfg" \
+            || { echo "ERROR: Intel N150 graphics missing from the newer-kernel chip list" >&2; exit 1; }
         log_info "T2 kernel: $T2_KVER"
     fi
 

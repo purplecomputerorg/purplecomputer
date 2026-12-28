@@ -152,7 +152,7 @@ Input is read from evdev (`/dev/input/event*`), never from the terminal or the w
 
 Both ISOs boot via Casper (Ubuntu's live boot framework). The normal ISO hides the GRUB menu and auto-boots. The debug ISO shows a GRUB menu with verbose boot options.
 
-GRUB picks the kernel per machine via `config/grub/purple-router.cfg`: signed stock, `-t2` (t2linux kernel, by SMBIOS model: T2 Macs, and too-new laptops when Secure Boot is off) or `-i386` (Debian image; `build-scripts/initramfs/purple-live` stands in for casper there). Same snippet on installed systems.
+GRUB picks the kernel per machine via `config/grub/purple-router.cfg`: signed stock, `-t2` (t2linux kernel: T2 Macs by SMBIOS model, and laptops whose Intel graphics only it drives, by a chip list generated at build time, when Secure Boot is off) or `-i386` (Debian image; `build-scripts/initramfs/purple-live` stands in for casper there). Same snippet on installed systems.
  Verify with `scripts/test-grub-router.sh`; `scripts/test-grub-installed-cfg.sh` runs the installed grub.cfg in QEMU. Design: `docs/plans/hardware-coverage.md`. Posing as a specific laptop (model name, UFS, Secure Boot) in QEMU: `guides/vm-install-rehearsal.md`.
 
 Installation is triggered through the live boot, not a GRUB menu entry. The install flow is:

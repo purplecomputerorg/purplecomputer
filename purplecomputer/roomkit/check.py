@@ -134,6 +134,15 @@ def _picture_name(source) -> str:
     return f"pixels {max(map(len, rows))} by {len(rows)}, top row {rows[0]!r}"
 
 
+def _floor_squares(shape) -> list:
+    """The (across, down) squares a joined floor's picture colors, a pixel a square; none for any other picture."""
+    src = shape[5] if isinstance(shape[5], dict) else {}
+    rows, palette = src.get("rows") or [""], src.get("palette") or {}
+    if (max(map(len, rows)), len(rows)) != (round(shape[3] / CELL), round(shape[4] / CELL)):
+        return []
+    return [(c, r) for r, row in enumerate(rows) for c, ch in enumerate(row) if ch in palette]
+
+
 def screen(scene: list) -> str:
     """The scene as text: the 26 by 12 grid, a character or emoji a square, each picture as a letter
     (named under the grid), then the words over it."""
@@ -149,6 +158,10 @@ def screen(scene: list) -> str:
             words.append(f"(a ring around square {col}, {row})")
         elif kind == "image" and not on_grid:
             words.append(f"({_picture_name(shape[5])}, in the middle)")
+        elif kind == "image" and (squares := _floor_squares(shape)):
+            for c, r in squares:
+                grid[row + r][col + c] = "▪ "
+            used = True
         elif kind == "image":
             name = _picture_name(shape[5])
             mark = letters.setdefault(name, chr(ord("A") + len(letters) % 26)) + " "

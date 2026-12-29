@@ -160,5 +160,7 @@ def walk():
         step(*moves[key])
 
 
+# The floor's colors touch, so grass and water look like a map instead of tiles.
+grid.floor.join()
 show_map()
 every(1 / SPEED, walk)

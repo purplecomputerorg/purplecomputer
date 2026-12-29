@@ -39,7 +39,7 @@ SIZE = (240, 120)           # the room's surface; the viewport is 2:1 on every m
 RUNNER = Path(__file__).parents[1] / "roomkit" / "runner.py"
 BUILTIN_LIB = RUNNER.parent / "purple.py"
 MAX_PIXELS = 64             # an inline picture's rows, and characters per row
-PICTURE_CACHE = 512
+PICTURE_CACHE_BYTES = 64 << 20  # scaled pictures kept; a joined floor is one the size of the grid
 TEXT_MAX = 200
 FAULT_SHOWN = 400           # characters of a fault the card shows, so it fits the frame
 PAUSED_RECHECK_S = 0.5
@@ -223,6 +223,7 @@ class FamilyRoom(Overlay):
         self._images, self._clips = {}, {}
         self._pictures: dict = {}    # source -> its picture, decoded once
         self._scaled: dict = {}      # (source, size) -> the picture at that size
+        self._scaled_bytes = 0
         self._last_key = time.monotonic()
         self._resting = False
         self._saying = None          # the say()s still being spoken
@@ -259,7 +260,7 @@ class FamilyRoom(Overlay):
         if self._paused_at is None:
             self._paused_at = time.monotonic()
         self._surface = None
-        self._scaled.clear()
+        self._forget_scaled()
         self._save_keep()
 
     def _start(self):
@@ -512,9 +513,9 @@ class FamilyRoom(Overlay):
 
     def _picture(self, src, size) -> pygame.Surface | None:
         """A pack image or inline pixels at a size: blocky when blown up at least twice, smooth otherwise."""
-        if len(self._scaled) > PICTURE_CACHE:
+        if self._scaled_bytes > PICTURE_CACHE_BYTES:
             self._pictures.clear()
-            self._scaled.clear()
+            self._forget_scaled()
         if (src, size) in self._scaled:
             return self._scaled[(src, size)]
         if src not in self._pictures:
@@ -524,7 +525,12 @@ class FamilyRoom(Overlay):
             blocky = size[0] >= 2 * img.get_width() and size[1] >= 2 * img.get_height()
             img = (pygame.transform.scale if blocky else pygame.transform.smoothscale)(img, size)
         self._scaled[(src, size)] = img
+        self._scaled_bytes += 4 * size[0] * size[1] if img else 0
         return img
+
+    def _forget_scaled(self):
+        self._scaled.clear()
+        self._scaled_bytes = 0
 
     def _decode(self, src) -> pygame.Surface | None:
         if isinstance(src, str):

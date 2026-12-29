@@ -467,6 +467,47 @@ def test_pictures_draw_from_the_pack_or_from_pixels(pack):
     run(go())
 
 
+def test_a_joined_floor_is_one_picture_with_no_line_between_its_squares(pack):
+    pack("map", 'from purple import *\ngrid.floor.join()\nfor x in range(grid.w):\n    for y in range(grid.h):\n'
+                '        grid.floor.set(x, y, "#00ff00" if (x + y) % 2 else "#0000ff")\n'
+                'grid.floor.set(0, 0, "🌱")\ngrid.set(1, 0, "#ff0000")\n')
+
+    async def go():
+        app = make_app()
+        room = _open(app, "map")
+        await until(lambda: room.scene)
+        assert [s[0] for s in room.scene] == ["rect", "image", "text", "rect"]   # the floor, a seed on it, a tile over it
+        assert room.scene[1][1:5] == (LEFT, TOP, 26 * C, 12 * C)
+        app._draw()
+        k = room._surface.get_width() / family_room.SIZE[0]
+        y = int((TOP + 1.5 * C) * k)
+        row = {room._surface.get_at((x, y))[:3] for x in range(round(LEFT * k) + 1, round((LEFT + 26 * C) * k) - 1)}
+        assert row == {(0, 255, 0), (0, 0, 255)}
+        room.close()
+    run(go())
+
+
+def test_a_floor_repainted_over_and_over_never_piles_up_pictures(pack, monkeypatch):
+    pack("paint", 'from purple import *\ngrid.floor.join()\nn = state(i=0)\n'
+                  'def on_key(key):\n    n.i += 1\n    grid.floor.set(0, 0, "#%06x" % n.i)\non_key("a")\n')
+
+    async def go():
+        app = make_app()
+        room = _open(app, "paint")
+        await until(lambda: room.scene)
+        app._draw()
+        one = room._scaled_bytes
+        monkeypatch.setattr(family_room, "PICTURE_CACHE_BYTES", 3 * one)
+        for i in range(12):
+            before = room.scene
+            await press(app, "a")
+            await until(lambda: room.scene is not before)
+            app._draw()
+            assert room._scaled_bytes <= 4 * one and len(room._scaled) <= 4
+        room.close()
+    run(go())
+
+
 def test_a_picture_fits_where_an_emoji_would_keeping_its_shape(pack):
     room_file = pack("fit", 'from purple import *\ngrid.set(0, 0, picture("tall"), size=2)\ngrid.set(4, 0, picture("tall", 1))\n'
                             'status(picture("tall"))\n')

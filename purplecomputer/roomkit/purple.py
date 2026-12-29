@@ -79,6 +79,7 @@ class _Screen:
         self.status = ""
         self.cells = {}
         self.floor = {}
+        self.joined = False  # floor colors drawn edge to edge
         self.cursor = None
         self.timers = {}
         self.sounds = []
@@ -265,12 +266,18 @@ class _Layer:
         return random.choice(free) if free else None
 
 
+class _Floor(_Layer):
+    def join(self):
+        """Floor colors fill their squares edge to edge, so grass and water run together like a map."""
+        _s.joined = True
+
+
 class _Grid(_Layer):
     """The grid kids see. grid.floor is a layer under it, so a hero can stand on grass."""
 
     def __init__(self):
         super().__init__("cells")
-        self.floor = _Layer("floor")
+        self.floor = _Floor("floor")
 
     def clear(self):
         """Empties the grid, its floor, and the cursor."""
@@ -395,6 +402,17 @@ def _covered(cells) -> set:
     return {(x + i, y + j) for (x, y), (w, h) in spans.items() for i in range(w) for j in range(h) if i or j}
 
 
+def _joined_floor(ox, oy, colors) -> list:
+    """The floor's colors as one picture, a pixel a square: one picture has no seams, where squares drawn
+    one by one can land a pixel apart on screen."""
+    rows, chars = [[" "] * W for _ in range(H)], {}
+    for (x, y), (color, size) in colors.items():
+        ch = chars.setdefault(color, chr(33 + len(chars)))
+        for r in range(y, min(H, y + size)):
+            rows[r][x:x + size] = ch * (min(W, x + size) - x)
+    return ["image", ox, oy, W * CELL, H * CELL, {"rows": ["".join(r) for r in rows], "palette": {ch: c for c, ch in chars.items()}}]
+
+
 def _big(sw, sh, thing, box) -> list:
     if not isinstance(thing, _Picture):
         return _label(sw / 2, sh * 0.34, sh * 0.24, thing, width=sw * 0.9, height=sh * 0.46, **box)
@@ -411,7 +429,9 @@ def _scene() -> list:
     box = {"box": "surface", "pad": 2, "radius": 2} if on_grid else {}
     if on_grid:
         ox, oy = (sw - W * CELL) / 2, TOP
-        shapes += [_thing(ox + x * CELL, oy + y * CELL, *item) for (x, y), item in _s.floor.items()]
+        colors = {at: item for at, item in _s.floor.items() if _s.joined and _is_color(item[0])}
+        shapes += [_joined_floor(ox, oy, colors)] if colors else []
+        shapes += [_thing(ox + x * CELL, oy + y * CELL, *item) for (x, y), item in _s.floor.items() if (x, y) not in colors]
         # A letter on part of a bigger thing, like a key's letter on its picture, goes on top as a small corner badge.
         over = _covered(_s.cells)
         shapes += [_thing(ox + x * CELL, oy + y * CELL, *item, corner=(x, y) in over, ink=_ink_on(_s.floor.get((x, y))))

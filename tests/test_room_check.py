@@ -36,6 +36,14 @@ def test_a_good_room_passes_and_shows_its_screen(make_pack, capsys):
     assert "After right:\n+---" in out and "|    🐱" in out and "Walk" in out and "All good." in out
 
 
+def test_a_joined_floor_shows_as_squares_of_color(make_pack, capsys):
+    pack = make_pack(map='from purple import *\ngrid.floor.join()\ngrid.floor.set(0, 0, "#00aa00")\n'
+                         'grid.floor.set(1, 0, "#0000aa")\ngrid.set(1, 0, "🐱")\n')
+    assert check.main([str(pack), "--show"]) == 0
+    out = capsys.readouterr().out
+    assert "|▪ 🐱" in out and "pixels" not in out
+
+
 def test_wait_lets_timers_run_and_random_repeats(make_pack, capsys):
     pack = make_pack(tick='from purple import *\nimport random\nn = state(t=0)\nstatus(str(random.randint(0, 10**9)))\n'
                           'def step():\n    n.t += 1\n    show(f"tick {n.t}")\nevery(0.25, step)\n')

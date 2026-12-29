@@ -420,19 +420,18 @@ log_info "QA manifest: $(manifest_path)"
 # checked-out commit (build-then-flash means HEAD matches the ISO).
 SUCCEEDED=$(( ${#DEVS[@]} - ${#FAILED[@]} ))
 if [[ $SUCCEEDED -gt 0 && "$CORRUPT_MODE" != true ]]; then
-    # Prefer the version baked into the ISO (build-<hash>-<date>, from the .version
-    # sidecar 01-remaster-iso.sh writes next to the ISO): that's the commit the
-    # software was actually built from. Fall back to the checked-out commit only
-    # for older ISOs with no sidecar, which may be AHEAD of what's on the drive.
+    # Prefer the commit baked into the ISO (the sidecars 01-remaster-iso.sh writes
+    # next to it): that's what the software was actually built from. Fall back to
+    # the checked-out commit only for older ISOs with no sidecar, which may be
+    # AHEAD of what's on the drive.
     FLASH_VERSION=""; FLASH_SHORT=""; FLASH_FULL=""; FLASH_BRANCH=""; FLASH_SRC=""
     if [[ -f "${ISO_PATH}.version" ]]; then
         FLASH_VERSION="$(tr -d '[:space:]' < "${ISO_PATH}.version")"
         FLASH_SRC="iso"
-        if [[ "$FLASH_VERSION" == build-*-* ]]; then
-            _v="${FLASH_VERSION#build-}"; FLASH_SHORT="${_v%-*}"  # strip build- prefix and -date suffix
-        else
-            FLASH_SHORT="$FLASH_VERSION"
-        fi
+        # The commit, not the vX.Y.N stamp: a version is only a git tag once it's published, and the
+        # orders app and compat-check find builds by commit.
+        FLASH_SHORT="$(iso_commit "$ISO_PATH")"
+        FLASH_SHORT="${FLASH_SHORT:-$FLASH_VERSION}"
         FLASH_FULL="$(git -C "$PROJECT_DIR" rev-parse "$FLASH_SHORT" 2>/dev/null || true)"
     else
         FLASH_SHORT="$(git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || true)"

@@ -89,12 +89,17 @@ def test_compat_check_flags_a_build_that_lacks_a_newer_format(tmp_path, monkeypa
     builds.write_text(json.dumps({"builds": [
         {"commit": head[:8], "channels": ["preview"], "emails": ["a@example.com"], "anonymous": 0, "drives": 0, "last": "2026-10-21"},
         {"commit": head, "channels": [], "emails": [], "anonymous": 0, "drives": 2, "last": "2026-10-20"},
+        {"commit": "v2.0.99999", "channels": [], "emails": [], "anonymous": 0, "drives": 3, "last": "2026-10-19"},
     ]}))
+    resolve = compat_check.resolve
+    monkeypatch.setattr(compat_check, "resolve", lambda commit: None if commit.startswith("v") else resolve(commit))
     monkeypatch.setattr(sys, "argv", ["compat_check", str(builds), "--quick"])
     monkeypatch.setattr(compat_check, "COMMON", tmp_path)
     compat_check.main()
     out = capsys.readouterr().out
     assert out.count(head[:8]) == 1 and "1 people, 2 drives" in out and "opens everything" in out
+    assert "v2.0.99999  2026-10-19  flashed  0 people, 3 drives  not a commit here, so not checked" in out
+    assert "1 build(s) on 3 drives" in out
 
     monkeypatch.setattr(compat_check, "FORMATS", [*compat_check.FORMATS, {"format": PACK_FORMAT + 1, "date": "2027-01-01", "added": "Stickers", "needs": {}}])
     with pytest.raises(SystemExit) as behind:

@@ -94,14 +94,15 @@ def main() -> None:
     builds = merged(json.loads(Path(sys.argv[1]).read_text())["builds"])
     quick = "--quick" in sys.argv[2:]
     newest = FORMATS[-1]["format"]
-    reads_of = {sha: format_at(sha) if git("cat-file", "-e", sha).returncode == 0 else None for sha in builds}
+    known = {sha for sha in builds if git("cat-file", "-e", sha).returncode == 0}
+    reads_of = {sha: format_at(sha) if sha in known else None for sha in builds}
     runs = {} if quick else rooms_run_all([sha for sha, r in reads_of.items() if r is not None])
     behind = []
     for sha, b in sorted(builds.items(), key=lambda kv: kv[1]["last"], reverse=True):
         reads = reads_of[sha]
         who = f"{len(b['emails'])} people" + (f", {b['anonymous']} unknown" if b["anonymous"] else "") + (f", {b['drives']} drives" if b["drives"] else "")
-        reads_text = f"reads up to format {reads}" if reads else "doesn't read Studio packs"
-        print(f"{sha[:8]}  {b['last'][:10]}  {','.join(sorted(b['channels'])) or 'flashed'}  {who}  {reads_text}")
+        reads_text = f"reads up to format {reads}" if reads else "doesn't read Studio packs" if sha in known else "not a commit here, so not checked"
+        print(f"{sha[:8] if sha in known else sha}  {b['last'][:10]}  {','.join(sorted(b['channels'])) or 'flashed'}  {who}  {reads_text}")
         if reads is None:
             continue
         for f in FORMATS[reads:]:
@@ -114,8 +115,11 @@ def main() -> None:
             if b["emails"]:
                 print(f"    on it: {', '.join(sorted(b['emails']))}")
     print()
+    unknown = [b for sha, b in builds.items() if sha not in known]
+    if unknown:
+        print(f"{len(unknown)} build(s) on {sum(b['drives'] for b in unknown)} drives were recorded by a name that is no commit here, so they weren't checked.")
     if not behind:
-        print("Every build that reads Studio packs opens everything Studio makes today.")
+        print("Every build checked that reads Studio packs opens everything Studio makes today.")
         return
     print(f"{len(behind)} build(s) are behind. Packs that use something newer won't open there until those families download Purple again.")
     seen_file = COMMON / "purple-compat-behind.json"

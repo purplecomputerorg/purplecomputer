@@ -225,7 +225,7 @@ purple_debug_if_key_held() {
 purple_stick_report() {
     grep -qw purple.nowrite=1 /proc/cmdline && return 0
     local part mnt=/purple-stick f=/purple-stick/PURPLE-LOG r=/run/purple/stick-report head n
-    part=$(blkid -L PURPLEUSB 2>/dev/null) || return 0
+    part=$(blkid -L PURPLEINFO 2>/dev/null) || return 0
     mkdir -p "$mnt" /run/purple && mount -t exfat -o rw,noatime "$part" "$mnt" 2>/dev/null || return 0
     [ -f "$f" ] || { umount "$mnt"; return 0; }
     if [ -s /run/purple/stick-start ]; then
@@ -845,22 +845,20 @@ EFI_GRUB_EOF
         cp "$f" "$WORK_DIR/iso-new/EFI/boot/${name,,}"
     done
 
-    # Third partition: an exFAT "basic data" volume named PURPLEUSB, which
+    # Third partition: an exFAT "basic data" volume named PURPLEINFO, which
     # Windows and macOS mount like any thumb drive (they hide the EFI partition).
     # exFAT, not FAT: firmware boot menus list every FAT partition on a USB
     # drive (AMI Aptio: "UEFI: <drive>, Partition 3") but has no exFAT driver.
     # It is what a parent sees when they plug the stick into a running computer,
     # so it carries the "turn it off first" instructions, and purple-stick-log
-    # and purple-key-save write PURPLE-LOG and PURPLE-SAVE here during live boots. autorun.inf no
-    # longer runs anything on modern Windows, but Explorer still shows its label.
+    # and purple-key-save write PURPLE-LOG and PURPLE-SAVE here during live boots.
     # 128MB: the log, PURPLE-SAVE, and room left for parents' Studio packs.
-    LOG_IMG="$WORK_DIR/purpleusb.img"
+    LOG_IMG="$WORK_DIR/purpleinfo.img"
     dd if=/dev/zero of="$LOG_IMG" bs=1M count=128 2>/dev/null
-    mkfs.exfat -L PURPLEUSB "$LOG_IMG" >/dev/null
-    LOG_MNT="$WORK_DIR/purpleusb-mount"
+    mkfs.exfat -L PURPLEINFO "$LOG_IMG" >/dev/null
+    LOG_MNT="$WORK_DIR/purpleinfo-mount"
     mkdir -p "$LOG_MNT"
     mount -o loop "$LOG_IMG" "$LOG_MNT"
-    printf '[autorun]\r\nlabel=Start Purple Computer\r\n' > "$LOG_MNT/autorun.inf"
     sed 's/$/\r/' > "$LOG_MNT/HOW TO START PURPLE.txt" << 'README_EOF'
 HOW TO START PURPLE
 Videos and help at purplecomputer.org/help

@@ -609,7 +609,7 @@ device_sha256() {
 # drive against the ISO after settling.
 GPT_SKIP_BYTES=1048576
 
-# Bytes of the ISO covered by its partitions (1: ISO9660, 2: EFI, 3: PURPLEUSB,
+# Bytes of the ISO covered by its partitions (1: ISO9660, 2: EFI, 3: PURPLEINFO,
 # which restore_log_partition puts back after the settle boot). Past them the file
 # holds only a backup GPT the settle boot supersedes and xorriso padding, and
 # casper puts the writable partition on the next 2MiB boundary after the last
@@ -620,7 +620,7 @@ iso_partitioned_bytes() {
     if [[ -n "$end" ]]; then echo $(( (end + 1) * 512 )); else stat -c %s "$1"; fi
 }
 
-# The settle boot runs the stick log like any live boot, so copy PURPLEUSB back
+# The settle boot runs the stick log like any live boot, so copy PURPLEINFO back
 # from the ISO: the stick ships with the log the build wrote. Sticks tested by
 # hand get the same from `cleanlog`. ISOs without a third partition: no-op.
 restore_log_partition() {

@@ -9,7 +9,7 @@ to do, what comes back, and how to read it. The mechanisms behind it are in
 
 Nothing here needs the debug ISO or any key press. It ships on the standard ISO.
 
-- **`PURPLE-LOG`** on the `PURPLEUSB` drive, one file that keeps the stick's
+- **`PURPLE-LOG`** on the `PURPLEINFO` drive, one file that keeps the stick's
   last 8 starts, on any mix of machines: a start never overwrites the 7
   before it. Each start's section begins `start N of this stick` and has two
   parts. First the report, rewritten every 10 seconds until Purple is on screen, every
@@ -35,7 +35,7 @@ For a boot that hangs or never shows Purple:
 
 1. Wait two minutes after the screen stops changing.
 2. Hold the power button until the laptop turns off.
-3. Plug the stick into your usual computer. A drive named `PURPLEUSB` appears.
+3. Plug the stick into your usual computer. A drive named `PURPLEINFO` appears (`PURPLEUSB`, or "Start Purple Computer" on Windows, on Keys made before January 2027).
    If Windows asks to format a disk, or a Mac says a disk is not readable,
    choose Cancel or Ignore. Never Format or Initialize.
 4. Email `PURPLE-LOG` from that drive, plus one photo of the last thing on

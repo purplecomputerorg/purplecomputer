@@ -30,6 +30,7 @@ import sys
 import time
 
 NAME = "PURPLE-LOG"
+LABEL = "PURPLEINFO"  # keep in sync with 01-remaster-iso.sh (mkfs.exfat, purple_stick_report)
 # Keep in sync with purple_stick_report and the build (file size).
 HEADER_BYTES, SLOTS, REPORT_BYTES, KMSG_BYTES = 4096, 8, 1 << 20, 512 << 10
 KMSG_KEEP = 128 << 10  # the start of the boot's kernel log, never wrapped over
@@ -81,11 +82,16 @@ def log(msg):
 
 def find_partition(tries=60):
     for _ in range(tries):
-        out = subprocess.run(["blkid", "-L", "PURPLEUSB"], capture_output=True, text=True).stdout.strip()
+        out = subprocess.run(["blkid", "-L", LABEL], capture_output=True, text=True).stdout.strip()
         if out:
             return out
         time.sleep(1)
     return None
+
+
+def uncached_partitions():
+    return subprocess.run(["blkid", "-c", "/dev/null", "-o", "device", "-t", f"LABEL={LABEL}"],
+                          capture_output=True, text=True).stdout.split()
 
 
 def file_extent(part, name=NAME, expected=None, mnt=MNT):
@@ -334,8 +340,7 @@ def run(stick):
 def reset():
     # Stop first: the service writes a last report as it stops.
     subprocess.run(["systemctl", "stop", "purple-stick-log.service"])
-    parts = subprocess.run(["blkid", "-c", "/dev/null", "-o", "device", "-t", "LABEL=PURPLEUSB"],
-                           capture_output=True, text=True).stdout.split()
+    parts = uncached_partitions()
     if len(parts) != 1:
         print(f"Expected one Purple stick plugged in, found {len(parts)}. Nothing was changed.")
         return 1
@@ -359,7 +364,7 @@ def main():
         return reset()
     part = find_partition()
     if not part:
-        log("no PURPLEUSB partition, nothing to do")
+        log(f"no {LABEL} partition, nothing to do")
         return 0
     for _ in range(10):
         try:

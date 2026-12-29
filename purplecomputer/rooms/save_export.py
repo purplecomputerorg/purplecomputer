@@ -33,7 +33,7 @@ def _is_sd_card(disk: str) -> bool:
 
 
 def find_stick(filesystems=_FILESYSTEMS) -> tuple:
-    """(device, mountpoint or None) for a data partition on a plugged-in USB drive or SD card, a Purple Key's PURPLEUSB included, else (None, None)."""
+    """(device, mountpoint or None) for a data partition on a plugged-in USB drive or SD card, a Purple Key's PURPLEINFO included, else (None, None)."""
     try:
         out = subprocess.run(["lsblk", "-J", "-p", "-o", "NAME,TRAN,FSTYPE,PARTTYPE,MOUNTPOINT"],
                              capture_output=True, text=True, timeout=10).stdout

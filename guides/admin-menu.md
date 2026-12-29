@@ -43,7 +43,7 @@ Type `admin` (or `tavi`) while the Parent Menu is open. It ships on every ISO an
   copied logs shows whether it was taken. `scripts/purple-admin-boot.sh` takes it before X starts and undoes it on the start
   after, so a switch that stops X starting is gone after one more restart. Add a switch to `SWITCHES` in
   `purplecomputer/rooms/admin_menu.py` and give it a line in that script.
-- **Copy Logs to USB** writes `Purple Logs/<date time>/` on any FAT, exFAT or NTFS drive (the Purple Key's `PURPLEUSB`
+- **Copy Logs to USB** writes `Purple Logs/<date time>/` on any FAT, exFAT or NTFS drive (the Purple Key's `PURPLEINFO`
   works): every `/tmp/purple-*.log`, `xinitrc.log`, Xorg's log and config, the recording and screen tests,
   `/var/log/purple`, the `log-performance` report, every thread's stack, dmesg, the journal, lspci, xrandr, cpufreq,
   thermals, ps with threads, and `app.json`. It works without recording too.

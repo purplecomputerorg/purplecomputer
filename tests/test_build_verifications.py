@@ -501,7 +501,7 @@ def test_i386_kernel_reports_lid_open_at_boot():
     assert 'set purple_i386_args="button.lid_init_state=open"' in variants
 
 
-def test_stick_log_and_purpleusb_partition():
+def test_stick_log_and_purpleinfo_partition():
     """Every live boot writes PURPLE-LOG on the stick's third partition.
     That partition must be basic-data (Windows and macOS hide the EFI
     partition) and exFAT (firmware boot menus list FAT partitions), it carries the turn-it-off-first note for people who plug the
@@ -517,7 +517,7 @@ def test_stick_log_and_purpleusb_partition():
                  "DefaultDependencies=no", "WantedBy=sysinit.target"):
         assert line in unit, "writer must start before a flaky stick dies mid-boot, live boots only"
     remaster = (ROOT / "build-scripts" / "01-remaster-iso.sh").read_text()
-    assert 'mkfs.exfat -L PURPLEUSB "$LOG_IMG"' in remaster
+    assert 'mkfs.exfat -L PURPLEINFO "$LOG_IMG"' in remaster
     assert 'mount -t exfat -o rw,noatime "$part" "$mnt"' in remaster
     assert '"mount", "-t", "exfat"' in (ROOT / "scripts" / "purple-stick-log.py").read_text()
     src_initrd = _build_source()
@@ -526,11 +526,11 @@ def test_stick_log_and_purpleusb_partition():
     assert 'echo ufshcd-pci >> "$MOUNT_DIR/etc/initramfs-tools/modules"' in src_initrd
     assert "/ufs/host/ufshcd-pci" in src_initrd, "build must fail if an initrd cannot boot from UFS storage"
     assert '-append_partition 3 EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 "$LOG_IMG"' in remaster, \
-        "PURPLEUSB must be a Microsoft basic data partition or desktops hide it"
-    assert 'label=Start Purple Computer' in remaster
+        "PURPLEINFO must be a Microsoft basic data partition or desktops hide it"
+    assert 'autorun.inf' not in remaster, "Windows and macOS must show the same drive name"
     assert '"$LOG_MNT/HOW TO START PURPLE.txt"' in remaster
     flash = (ROOT / "build-scripts" / "flash-lib.sh").read_text()
-    assert "awk '$1 ~ /[^0-9][123]$/ {print $2}'" in flash, "settle recheck covers PURPLEUSB, restored from the ISO"
+    assert "awk '$1 ~ /[^0-9][123]$/ {print $2}'" in flash, "settle recheck covers PURPLEINFO, restored from the ISO"
     for script in ("flash-all.sh", "flash-to-usb.sh"):
         src = (ROOT / "build-scripts" / script).read_text()
         assert src.index("restore_log_partition") < src.index("recheck_after_settle \""), f"{script}: restore before the recheck"
@@ -576,7 +576,7 @@ def test_one_preallocated_log_file_written_in_place_from_the_initramfs_on():
     assert f'head -c {k.file_bytes()} > "$LOG_MNT/PURPLE-LOG"' in remaster, "file must be exactly header + slots"
     hook = remaster.split("<< 'HOOKS_EOF'")[1].split("HOOKS_EOF")[0]
     assert "purple_stick_report() {" in hook
-    assert "blkid -L PURPLEUSB" in hook and "tail -c 200000 /casper.log" in hook and "dmesg" in hook
+    assert "blkid -L PURPLEINFO" in hook and "tail -c 200000 /casper.log" in hook and "dmesg" in hook
     blk = 4096
     assert k.HEADER_BYTES % blk == 0 and (k.REPORT_BYTES + k.KMSG_BYTES) % blk == 0
     dd = (f'seek=$(( {k.HEADER_BYTES // blk} + (n - 1) % {k.SLOTS} * {(k.REPORT_BYTES + k.KMSG_BYTES) // blk} )) '

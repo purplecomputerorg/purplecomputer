@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Purple Computer: PURPLE-SAVE on the stick, Purple's state across live boots.
 
-The file sits beside PURPLE-LOG on PURPLEUSB, preallocated at image build
+The file sits beside PURPLE-LOG on PURPLEINFO, preallocated at image build
 (01-remaster-iso.sh): a first line saying what it is, then two slots, each a
 header and a tar.gz of ~/.config/purple (settings, Time Travel, saves). Like
 purple-stick-log, whose helpers this reuses, it locates the file's sectors
@@ -177,9 +177,9 @@ def write_marker(part, offset, seq):
 
 def restore():
     """Before Purple starts: unpack the newest good copy and leave the marker that says saving works."""
-    part = stick.find_partition(tries=2)  # blkid probes directly; a stick without PURPLEUSB must not hold up boot
+    part = stick.find_partition(tries=2)  # blkid probes directly; a stick without PURPLEINFO must not hold up boot
     if not part:
-        log("no PURPLEUSB partition: this session keeps nothing")
+        log("no PURPLEINFO partition: this session keeps nothing")
         return 0
     try:
         offset = stick.file_extent(part, NAME, file_bytes(), MNT)
@@ -246,8 +246,7 @@ def reset():
         os.unlink(MARKER)
     except OSError:
         pass
-    parts = subprocess.run(["blkid", "-c", "/dev/null", "-o", "device", "-t", "LABEL=PURPLEUSB"],
-                           capture_output=True, text=True).stdout.split()
+    parts = stick.uncached_partitions()
     if len(parts) != 1:
         print(f"Expected one Purple stick plugged in, found {len(parts)}. Nothing was changed.")
         return 1

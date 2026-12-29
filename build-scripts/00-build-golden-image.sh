@@ -823,8 +823,8 @@ exit 0
 LEANINITRD
     chmod +x "$MOUNT_DIR/etc/initramfs-tools/hooks/zzz-purple-lean-initrd"
 
-    # PURPLEUSB is exFAT so boot menus skip it; the initramfs stick report mounts it,
-    # and unlike FAT, exfat is a module. The Pi card has no PURPLEUSB.
+    # PURPLEINFO is exFAT so boot menus skip it; the initramfs stick report mounts it,
+    # and unlike FAT, exfat is a module. The Pi card has no PURPLEINFO.
     [ "$BOOT" = pi ] || echo exfat >> "$MOUNT_DIR/etc/initramfs-tools/modules"
     # MODULES=most brings ufshcd-core but not the PCI host driver, so an installed
     # Purple on UFS storage (new budget laptops, e.g. HP 14 N150) never found its root.
@@ -1275,7 +1275,7 @@ JOURNAL
     chroot "$MOUNT_DIR" systemctl enable purple-audio-dump.service
     # Boot report on the stick: purple-stick-log writes purple-diag-collect's
     # report and the live kernel log in place into PURPLE-LOG on the
-    # PURPLEUSB partition, so a hung boot can be diagnosed from the stick
+    # PURPLEINFO partition, so a hung boot can be diagnosed from the stick
     # alone. Live boots only (condition in the unit). guides/boot-hang-debugging.md
     cp /purple-src/scripts/purple-diag-collect.sh "$MOUNT_DIR/usr/local/bin/purple-diag-collect"
     cp /purple-src/scripts/purple-stick-log.py "$MOUNT_DIR/usr/local/bin/purple-stick-log"

@@ -1,7 +1,7 @@
 """The Esc menu, sized by what matters: the rooms as big cards, family rooms as
 small pills under them, then what you can do in the room you're in, led by a
 wide Code card (colors, Time Travel, Save, Open, Print, Clear follow, only the
-ones it has). The computer's Volume and printer sit in the top corners."""
+ones it has; a family room has Take Picture, Pictures, Print and Start Over). The computer's Volume and printer sit in the top corners."""
 
 import pygame
 
@@ -12,14 +12,14 @@ from .keyboard import CharacterAction, ControlAction, NavigationAction
 from . import color_wheel, key_save
 from .paper import can_print
 from .rooms.family_room import room_icon
-from .library import ICON_OPEN, ICON_SAVE
+from .library import words
 from .panels import ICON_TIME_TRAVEL
 from .ui import (BACK, DOWN, KEEP, KEY_RE, LEFT, RIGHT, UP, Dialog, Overlay, Picker, arrow_keys_size, draw_arrow_keys, draw_fill_pill, draw_key_hint,
                  draw_scrim, key_cap, key_hint_width)
 
 ICON_PRINTER = "\U000F042A"  # nf-md-printer
 KEYS = {"volume": "v", "clear": "c", "time_travel": "t", "save": "s", "open": "o", "print": "p",
-        "colors": color_wheel.OPEN_KEY}
+        "colors": color_wheel.OPEN_KEY, "restart": "c"}
 PRINTER_LABELS = {printing.NONE: "No Printer", printing.SETTING_UP: "Starting Up", printing.BROKEN: "Can't Print"}
 VOLUME, ROWS, FAMILY, HERE = "volume", "rooms", "family", "here"
 FAMILY_KEYS = "67890"  # fixed, so turning a built-in room off never renumbers a family room
@@ -28,6 +28,7 @@ FAMILY_LABEL_CHARS = 12
 # Geometry in em, (width, gap): rooms are the biggest cards, Code the widest tool.
 ROOM_CARD, TOOL_CARD, FAMILY_PILL = (10.6, 1.1), (7.8, 0.8), (12.0, 1.0)
 CARD_H, TOOL_H, PILL_H, CODE_W = 7.8, 7.0, 2.6, 15.6
+FAMILY_TOOL_W = 9.4  # a family room's few tools are wider, to fit "Take Picture"
 MAX_TOOLS = 7
 PILL_W = 17.0
 
@@ -164,14 +165,14 @@ class RoomPicker(Overlay):
         else:
             self.row, self.col = ROWS, app.kid_rooms.index(app.active_room)
         code = app.room.has_code_panel and (app._code_panel_active or app._code_panel_enabled)
-        self.tools = [] if here else (["code"] if code else []) + (["colors"] if color_wheel.can_open(app.room) else []) \
-            + ["time_travel", "save", "open"] + (["print"] if self._printable() else []) + ["clear"]
+        mine = [] if here else (["code"] if code else []) + (["colors"] if color_wheel.can_open(app.room) else []) + ["time_travel"]
+        self.tools = mine + ["save", "open"] + (["print"] if self._printable() else []) + ["restart" if here else "clear"]
         self.rows = [VOLUME, ROWS] + ([FAMILY] if self.family else []) + ([HERE] if self.tools else [])
         self.inner_w = max(row_width(*self._widths(r)) for r in (ROWS, FAMILY))
         self.inner_w = max(self.inner_w, row_width([CODE_W] + [TOOL_CARD[0]] * (MAX_TOOLS - 1), TOOL_CARD[1]))
 
     def _printable(self) -> bool:
-        return printing.status() == printing.READY and can_print(self.app.room)
+        return printing.status() == printing.READY and can_print(self.app.making)
 
     def _items(self, row) -> list:
         return {VOLUME: ["volume"], ROWS: self.options, FAMILY: self.family, HERE: self.tools}[row]
@@ -179,7 +180,8 @@ class RoomPicker(Overlay):
     def _widths(self, row):
         """(card widths, gap) in em for a row."""
         if row == HERE:
-            return [CODE_W if t == "code" else TOOL_CARD[0] for t in self.tools], TOOL_CARD[1]
+            tool_w = FAMILY_TOOL_W if self.app.family_room else TOOL_CARD[0]
+            return [CODE_W if t == "code" else tool_w for t in self.tools], TOOL_CARD[1]
         return cards(len(self._items(row)), FAMILY_PILL if row == FAMILY else ROOM_CARD)
 
     def _centers(self, row) -> list:
@@ -243,7 +245,8 @@ class RoomPicker(Overlay):
             return self.close({"room": self.options[self.col].name})
         if self.row == FAMILY:
             return self.close({"family": self.family[self.col].name})
-        {"volume": self._open_volume, "clear": self._confirm_clear, "code": self._toggle_code,
+        {"volume": self._open_volume, "clear": self._confirm_clear, "restart": self._confirm_restart,
+         "code": self._toggle_code,
          "colors": lambda: self.close({"colors": True}),
          "time_travel": lambda: self.close({"time_travel": True}),
          "save": self._save,
@@ -265,11 +268,18 @@ class RoomPicker(Overlay):
         why = printing.why_not()
         if why:
             self.app.notify(why, timeout=4)
-        elif can_print(self.app.room):
+        elif can_print(self.app.making):
             self.close({"print": True})
 
     def _confirm_clear(self):
-        self.app.push(ConfirmFresh(self.app, self.app.active_room), on_close=lambda r: r and self.close({"clear_room": r}))
+        room = self.app.active_room
+        self._confirm("clear_room", room, "Clear a Room", f"Clear {self.app.rooms[room].label} Room")
+
+    def _confirm_restart(self):
+        self._confirm("restart", True, "Start Over", f"Start {self.app.making.label} Over")
+
+    def _confirm(self, result, value, title, label):
+        self.app.push(ConfirmFresh(self.app, value, title, label), on_close=lambda r: r and self.close({result: r}))
 
     def draw(self, g):
         """A modal over the dimmed room: room cards under the title, family pills
@@ -307,7 +317,7 @@ class RoomPicker(Overlay):
             y += em(PILL_H)
         if self.tools:
             y += em(1.6)
-            here = self.app.rooms[self.app.active_room]
+            here = self.app.making
             draw_section(g, here.icon, f"In {here.label}", box.x + pad, box.right - pad, y + section_h // 2)
             y += section_h + em(1.0)
             self._card_row(g, HERE, [self._tool(t) for t in self.tools], box.x + pad, y, TOOL_H)
@@ -334,14 +344,16 @@ class RoomPicker(Overlay):
         if tool == "code":
             on = self.app._code_panel_active
             return ICON_ROBOT, "Code is on" if on else "Code", "Space", False, on
+        w = words(self.app)
         if tool == "save":
             why = key_save.unavailable()
-            return (ICON_SAVE, why, "", True) if why else (ICON_SAVE, "Save", "S", False)
+            return (w.save_icon, why, "", True) if why else (w.save_icon, w.save, "S", False)
         return {"colors": ("colors", "Colors", KEYS["colors"], False),
                 "time_travel": (ICON_TIME_TRAVEL, "Time Travel", "T", False),
-                "open": (ICON_OPEN, "Open", "O", False),
+                "open": (w.open_icon, w.open, "O", False),
                 "print": (ICON_PRINTER, "Print", "P", False),
-                "clear": (ICON_BROOM, "Clear", "C", False)}[tool]
+                "clear": (ICON_BROOM, "Clear", "C", False),
+                "restart": (ICON_BROOM, "Start Over", "C", False)}[tool]
 
     def _printer_status(self, g, x0, cy):
         """Quiet text in the corner while there's no printer to use: what the printer is doing."""
@@ -404,8 +416,6 @@ class VolumeModal(Dialog):
 
 
 class ConfirmFresh(Picker):
-    title = "Clear a Room"
-
-    def __init__(self, app, room):
-        name = app.rooms[room].label
-        super().__init__(app, [(room, f"Clear {name} Room"), (None, "Go Back")])
+    def __init__(self, app, value, title, label):
+        self.title = title
+        super().__init__(app, [(value, label), (None, "Go Back")])

@@ -852,6 +852,8 @@ class PurpleApp:
             self.room.open_code_panel()
         elif "clear_room" in result:
             self._start_fresh(result["clear_room"])
+        elif result.get("restart") and (here := self.family_room):
+            here._start()
         elif result.get("time_travel"):
             self._start_time_travel()
         elif result.get("save"):
@@ -870,6 +872,11 @@ class PurpleApp:
         """The family room the kid is in: an overlay, so the room under it waits as it was."""
         from .rooms.family_room import FamilyRoom
         return next((o for o in self._overlays if isinstance(o, FamilyRoom)), None)
+
+    @property
+    def making(self):
+        """Where the kid is: the family room when one is open, else the room. Save, Open and Print act on it."""
+        return self.family_room or self.room
 
     def open_family_room(self, name: str):
         from .content import get_content
@@ -1048,7 +1055,7 @@ class PurpleApp:
 
     def action_print(self):
         from .paper import pages
-        self._print_pages(pages(self.room, self.g, self.computer_name()))
+        self._print_pages(pages(self.making, self.g, self.computer_name()))
 
     def print_save(self, save):
         from .paper import pages
@@ -1059,18 +1066,23 @@ class PurpleApp:
         return type(self.rooms[room])(_Offscreen(self))
 
     def _from_save(self, save, make):
-        """make(room) on an off-screen copy of the save's room holding it, or None if that fails."""
+        """make(room) on an off-screen copy of the save's room holding it (a family room's save
+        is its picture), or None if that fails."""
+        from .rooms.family_room import saved_picture
         try:
-            scratch = self.offscreen(save.room)
-            scratch.restore_timeline_state(save.state)
+            scratch = saved_picture(self, save)
+            if scratch is None:
+                scratch = self.offscreen(save.room)
+                scratch.restore_timeline_state(save.state)
             return make(scratch)
         except Exception:
             return None
 
-    def save_artwork(self, save, on_screen=False):
-        """A save's work at page size (screen shape on_screen)."""
-        from .paper import artwork, screen_artwork
-        return self._from_save(save, lambda room: (screen_artwork if on_screen else artwork)(room, self.g))
+    def save_artwork(self, save, on_screen=False, size=None):
+        """A save's work at page size (screen shape on_screen), or to fit size."""
+        from .paper import artwork, screen_size
+        size = size or (screen_size(self.g) if on_screen else None)
+        return self._from_save(save, lambda room: artwork(room, self.g, size, on_screen))
 
     def save_text(self, save) -> str:
         return self._from_save(save, lambda room: room.plain_text()) or ""
@@ -1218,35 +1230,40 @@ class PurpleApp:
         """Save what's on screen: the new Save, None when it was already saved, False when there is nothing yet."""
         from . import saves
         from .paper import artwork
-        if artwork(self.room, self.g) is None:
+        here = self.family_room
+        if artwork(here or self.room, self.g) is None:
             return False
-        room, state = self.active_room, self.save_state(self.active_room)
-        made = saves.add(room, state, self.room.LANDSCAPE)
-        self.timeline_capture_now(room)
-        self._timelines[room].mark(saves.digest(state))
-        self._saved_digest[room] = saves.digest(state)
+        if here:
+            made = saves.add(here.saves_room, here.save_state(), here.LANDSCAPE)
+        else:
+            room, state = self.active_room, self.save_state(self.active_room)
+            made = saves.add(room, state, self.room.LANDSCAPE)
+            self.timeline_capture_now(room)
+            self._timelines[room].mark(saves.digest(state))
+            self._saved_digest[room] = saves.digest(state)
         if made:
             self.key_save.changed()
         return made
 
     def save_now(self):
         """Esc, S: save what's on screen and say so."""
-        from .library import ICON_SAVE
+        from .library import words
+        w = words(self)
         if self.key_save.full:
             return self.notify("The USB is full. Open your saves and hold Backspace on old ones to make room", timeout=4)
         result = self.save_room()
         if result is False:
-            return self.notify("Make something first, then save it", timeout=3)
+            return self.notify(w.nothing_yet, timeout=3)
         if result:
             self._save_flash_at = time.monotonic()
-        self.notify(f"{ICON_SAVE}  Saved" if result else f"{ICON_SAVE}  Already saved", timeout=2.5,
+        self.notify(f"{w.save_icon}  {w.saved if result else w.already}", timeout=2.5,
                     picture=self._save_thumb())
 
     def _save_thumb(self):
         from .paper import screen_artwork
         from .saves import fit
         g = self.g
-        work = screen_artwork(self.room, g)
+        work = screen_artwork(self.making, g)
         if work is None:
             return None
         thumb = fit(work, g.vh(SAVE_THUMB_VH) * 2, g.vh(SAVE_THUMB_VH))

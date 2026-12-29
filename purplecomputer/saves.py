@@ -5,6 +5,7 @@ save loads the state; Open's pictures, printing and copying to a USB drive redra
 it (PurpleApp.save_artwork), so Open shows it in today's colors and a save stays
 small enough for the Key's PURPLE-SAVE. The digest makes saving the same work
 twice a no-op, and lets Time Travel find the step a save was made from.
+A family room's save is the scene it showed, which can only be looked at and printed (Take Picture, Pictures).
 """
 
 import hashlib

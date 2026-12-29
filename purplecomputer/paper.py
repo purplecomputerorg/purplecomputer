@@ -84,8 +84,12 @@ def artwork(room, g, size=None, on_screen=False):
     return room.paper(g, size or work_rect(room.LANDSCAPE).size, on_screen)
 
 
+def screen_size(g) -> tuple:
+    return g.vw(40), g.vh(40)
+
+
 def screen_artwork(room, g):
-    return artwork(room, g, (g.vw(40), g.vh(40)), on_screen=True)
+    return artwork(room, g, screen_size(g), on_screen=True)
 
 
 def pages(room, g, computer_name: str = ""):

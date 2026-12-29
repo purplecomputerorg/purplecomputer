@@ -60,7 +60,8 @@ fits it to A4 as well. A room that prints has `paper(g, size)` and `LANDSCAPE`:
 Art prints its paint and letters with unpainted cells left white, Blocks prints
 the build on a pale floor, Play prints the newest asks and answers that fit,
 Music prints the key grid in the colors the kid gave it, and Write prints
-every page of its text (`paper_pages`), all sent as one job. A room with nothing
+every page of its text (`paper_pages`), all sent as one job. A family room
+prints what is on its screen (`guides/family-rooms.md`). A room with nothing
 made yet prints nothing. The bottom corner
 is signed in handwriting (Caveat) with the computer's name (Parent Menu, Name
 this Computer), often a kid's name, over the Purple bot and "made with Purple

@@ -16,13 +16,15 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pygame
 
 from .. import palette as P
+from ..paper import INK, INK_MUTED
 from .. import tts
 from ..audio import play_safe
-from ..content import png_size
+from ..content import get_content, png_size
 from ..keyboard import UNSHIFT_MAP, CharacterAction, ControlAction, NavigationAction
 from ..music_constants import instruments
 from ..timeline import state_dir
@@ -58,6 +60,10 @@ ANCHORS = {"center": "center", "left": "midleft", "right": "midright", "top": "m
 _NOTE = re.compile(r"^([A-Ga-g])(#?)(\d)$")
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 _ram_keeps: dict = {}
+# The screen's roles on paper: white ground, dark ink, pale grays for its quiet fills and lines.
+PAPER = {"bg": "#ffffff", "surface": "#ffffff", "tile": "#f0f0f0", "field": "#ebebeb", "hair": "#dcdcdc",
+         "line": "#b4b4b4", "accent": "#5c2d91", "text": INK, "muted": INK_MUTED, "dim": INK_MUTED}
+HOW = ("anchor", "width", "height", "box", "pad", "radius", "keys")
 
 
 def room_icon(room) -> str:
@@ -192,8 +198,27 @@ def _shape(s, images=()) -> tuple | None:
     return None
 
 
-def _paint(color: str) -> str:
-    return getattr(P, color.upper()) if color in ROLES else color
+def _wire(shape: tuple) -> list:
+    """A checked shape as a room would send it, so a saved scene reads back through _shape."""
+    if shape[0] == "text":
+        return [*shape[:6], dict(zip(HOW, shape[6:]))]
+    if shape[0] == "image" and not isinstance(shape[5], str):
+        return [*shape[:5], {"rows": list(shape[5][1]), "palette": dict(shape[5][2])}]
+    return list(shape)
+
+
+def saves_folder(room) -> str:
+    return f"{room.pack}.{room.name}"
+
+
+def saved_picture(app, save):
+    """A family room's save as paper.py sees a room, or None when the save isn't one."""
+    room = next((r for r in get_content().rooms if saves_folder(r) == save.room), None)
+    if room is None:
+        return None
+    drawer = app._family_rooms.get(room.key) or FamilyRoom(app, room)
+    return SimpleNamespace(LANDSCAPE=True, paper=lambda g, size, on_screen=False: drawer.paper(
+        g, size, on_screen, save.state.get("scene", [])))
 
 
 def _luminance(c) -> float:
@@ -212,6 +237,7 @@ def _flashes(a: list, b: list) -> bool:
 
 class FamilyRoom(Overlay):
     scrim = False
+    LANDSCAPE = True
 
     def __init__(self, app, room):
         super().__init__(app)
@@ -227,6 +253,7 @@ class FamilyRoom(Overlay):
         self._last_key = time.monotonic()
         self._resting = False
         self._saying = None          # the say()s still being spoken
+        self._ink: dict = {}         # role -> color while drawing a page
         self._reset()
 
     def _reset(self):
@@ -241,9 +268,52 @@ class FamilyRoom(Overlay):
         self._t0, self._paused, self._paused_at = time.monotonic(), 0.0, None
 
     @property
-    def tab(self) -> str:
+    def icon(self) -> str:
+        return room_icon(self.room)
+
+    @property
+    def label(self) -> str:
         from ..room_picker import short_title
-        return f"{room_icon(self.room)} {short_title(self.room.title)}"
+        return short_title(self.room.title)
+
+    @property
+    def tab(self) -> str:
+        return f"{self.icon} {self.label}"
+
+    # ---------------------------------------------------------------- saves and paper
+    @property
+    def saves_room(self) -> str:
+        return saves_folder(self.room)
+
+    def save_state(self) -> dict:
+        """A save is the picture on screen: Purple never holds what the room itself knows."""
+        return {"scene": [_wire(s) for s in self.scene]}
+
+    def paper(self, g, size, on_screen=False, scene=None):
+        """What's showing, or a saved scene, as big as fits size: in ink on white, or the screen's colors on_screen."""
+        self._images = self._images or self._pack_images()
+        scene = self._checked(scene) if scene is not None else [] if self.fault else self.scene
+        if not scene:
+            return None
+        k = min(size[0] / SIZE[0], size[1] / SIZE[1])
+        size = (round(SIZE[0] * k), round(SIZE[1] * k))
+        if on_screen:
+            return self._render(scene, size)
+        screen = self._pictures, self._scaled, self._scaled_bytes  # page-size pictures in ink stay out of the screen's cache
+        self._pictures, self._scaled, self._scaled_bytes, self._ink = {}, {}, 0, PAPER
+        try:
+            return self._render(scene, size)
+        finally:
+            (self._pictures, self._scaled, self._scaled_bytes), self._ink = screen, {}
+
+    def _pack_images(self) -> dict:
+        return {n: (p, size) for n, p in self.room.images.items() if (size := png_size(p))}
+
+    def _checked(self, scene: list) -> list:
+        return [s for s in (_shape(s, self._images) for s in scene) if s]
+
+    def _paint(self, color: str) -> str:
+        return self._ink.get(color) or (getattr(P, color.upper()) if color in ROLES else color)
 
     # ---------------------------------------------------------------- process
     def on_open(self):
@@ -271,7 +341,7 @@ class FamilyRoom(Overlay):
             lib = (self.room.lib or BUILTIN_LIB).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:
             return self._broken(f"could not read it: {e}")
-        self._images = {n: (p, size) for n, p in self.room.images.items() if (size := png_size(p))}
+        self._images = self._pack_images()
         self._clips = self.room.sounds
         start = {"ev": "start", "t": 0, "api": API, "size": list(SIZE), "keep": self._keep, "lib": lib, "source": source,
                  "images": {n: list(size) for n, (_, size) in self._images.items()}, "sounds": sorted(self._clips)}
@@ -387,7 +457,7 @@ class FamilyRoom(Overlay):
         sounds = reply.get("sounds")
         self._play(sounds[:MAX_SOUNDS] if isinstance(sounds, list) else [])  # before drawing, so a note isn't late by a render
         if "scene" in reply:
-            self._show([s for s in (_shape(s, self._images) for s in scene) if s])
+            self._show(self._checked(scene))
         if "keep" in reply:
             keep = reply["keep"]
             if not isinstance(keep, dict) or len(json.dumps(keep).encode()) > KEEP_MAX_BYTES:
@@ -437,7 +507,7 @@ class FamilyRoom(Overlay):
     def _render(self, scene: list, size) -> pygame.Surface:
         """The scene drawn once, at the viewport's size; every frame after just copies it."""
         surface = pygame.Surface(size, depth=32)
-        surface.fill(P.SURFACE)
+        surface.fill(self._paint("surface"))
         k = size[0] / SIZE[0]
         for kind, x, y, *rest in scene:
             if kind == "image":
@@ -448,7 +518,7 @@ class FamilyRoom(Overlay):
             if kind == "rect":
                 w, h, color, radius, line = rest
                 box = pygame.Rect(round(x * k), round(y * k), max(1, round(w * k)), max(1, round(h * k)))
-                pygame.draw.rect(surface, _paint(color), box, max(0, round(line * k)) if line else 0,
+                pygame.draw.rect(surface, self._paint(color), box, max(0, round(line * k)) if line else 0,
                                  border_radius=max(0, round(radius * k)))
                 continue
             self._text(surface, k, x * k, y * k, *rest)
@@ -461,11 +531,11 @@ class FamilyRoom(Overlay):
         keys = keys and bool(KEY_RE.search(text))
         if keys:    # a line with keycaps doesn't wrap; it shrinks into its width
             fits, width = min(fits, width * k or fits), 0
-        lines = self._fit(text, max(6, round(px * k)), _paint(color), width * k, height * k, fits, keys)
+        lines = self._fit(text, max(6, round(px * k)), self._paint(color), width * k, height * k, fits, keys)
         block = pygame.Rect(0, 0, max(w for w, _, _ in lines), sum(h for _, h, _ in lines))
         setattr(block, side, (round(x), round(y)))
         if box:
-            pygame.draw.rect(surface, _paint(box), block.inflate(2 * pad * k, 2 * pad * k), border_radius=round(radius * k))
+            pygame.draw.rect(surface, self._paint(box), block.inflate(2 * pad * k, 2 * pad * k), border_radius=round(radius * k))
         top = block.y
         for w, h, pieces in lines:
             left = block.x + (0 if "left" in side else block.w - w if "right" in side else (block.w - w) // 2)
@@ -542,7 +612,7 @@ class FamilyRoom(Overlay):
             img.blit(loaded, (0, 0))
             return img
         _, rows, palette = src
-        colors = {c: pygame.Color(_paint(v)) for c, v in palette}
+        colors = {c: pygame.Color(self._paint(v)) for c, v in palette}
         img = pygame.Surface((max(map(len, rows)) or 1, len(rows)), pygame.SRCALPHA)
         for y, row in enumerate(rows):
             for x, c in enumerate(row):
@@ -654,6 +724,7 @@ class FamilyRoom(Overlay):
             g.draw_text("Getting ready...", int(vp.h * 0.06), vp.centerx, vp.centery, "mono", P.MUTED, anchor="center")
         if self._resting and not self.fault and not self.scene:
             self._draw_resting(g, vp)
+        app._draw_save_flash(frame)
         app._draw_footer(frame)
 
     def _draw_view(self, g, vp):

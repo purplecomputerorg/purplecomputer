@@ -17,7 +17,7 @@ import pytest
 from purplecomputer import content as content_mod
 from purplecomputer import settings
 from purplecomputer.harness import make_app, press, run, type_text
-from purplecomputer.room_picker import FAMILY, HERE, RoomPicker
+from purplecomputer.room_picker import FAMILY, RoomPicker
 from purplecomputer import theme
 from purplecomputer.rooms import family_room
 from purplecomputer.rooms.family_room import FamilyRoom
@@ -147,6 +147,95 @@ def test_a_room_left_for_another_waits_as_it_was(pack):
     run(go())
 
 
+def test_start_over_in_the_esc_menu_runs_the_room_from_the_top(pack):
+    r = pack("snake", SNAKE)
+    settings.set_room_on(r.key, r.digest)
+
+    async def go():
+        app = make_app()
+        room = _open(app, "snake")
+        await until(lambda: cells(room) and next(iter(cells(room)))[0] >= 8)
+        guest = room._guest
+        await press(app, "escape")
+        await press(app, "c")
+        app._draw()
+        assert app.top.title == "Start Over" and room._guest is guest
+        await press(app, "enter")
+        assert app.top is room and room._guest is not guest
+        await until(lambda: cells(room))
+        assert next(iter(cells(room)))[0] < 8 and room.fault is None
+        room.close()
+    run(go())
+
+
+GARDEN = '''from purple import *
+grid.set((3, 4), "🌻")
+grid.floor.set((5, 5), "#2e7d32")
+status("My garden")
+grid.set((7, 2), pixels(["X."], {"X": "accent"}))
+'''
+
+
+def test_save_keeps_a_picture_that_open_shows_big(pack, monkeypatch, tmp_path):
+    from purplecomputer import saves
+    from purplecomputer.library import Library, PictureView
+    monkeypatch.setenv("PURPLE_SAVES_DIR", str(tmp_path / "saves"))
+    r = pack("garden", GARDEN)
+    settings.set_room_on(r.key, r.digest)
+
+    async def go():
+        app = make_app()
+        room = _open(app, "garden")
+        await until(lambda: room.scene)
+        for _ in range(2):   # the same picture saves once
+            await press(app, "escape")
+            await press(app, "s")
+            assert app.top is room
+        [save] = saves.list_saves(room.saves_room)
+        assert room._checked(save.state["scene"]) == room.scene
+        assert saves.list_saves("art") == []
+        await press(app, "escape")
+        await press(app, "o")
+        assert isinstance(app.top, Library) and app.top.tiles[0].id == save.id
+        app._draw()
+        await press(app, "enter")
+        assert isinstance(app.top, PictureView)
+        app._draw()
+        await press(app, "x")
+        assert isinstance(app.top, Library)
+        await press(app, "escape")
+        assert app.top is room and room.fault is None
+        assert app.save_artwork(save) is not None   # as Copy Saved Work to USB draws it
+        room.close()
+        assert app.save_artwork(save).get_size() == app.save_artwork(save, on_screen=True, size=(3000, 1500)).get_size()
+    run(go())
+
+
+def test_a_family_room_prints_in_ink_on_white(pack, monkeypatch):
+    from purplecomputer import palette as P
+    from purplecomputer import paper, printing
+    from purplecomputer.palette import rgb
+    r = pack("garden", GARDEN)
+    settings.set_room_on(r.key, r.digest)
+    monkeypatch.setattr(printing, "status", lambda: printing.READY)
+
+    async def go():
+        app = make_app()
+        room = _open(app, "garden")
+        assert paper.pages(room, app.g) is None   # nothing drawn yet
+        await until(lambda: room.scene)
+        await press(app, "escape")
+        assert app.top.tools == ["save", "open", "print", "restart"]
+        await press(app, "escape")
+        work, on_screen = paper.artwork(room, app.g), paper.screen_artwork(room, app.g)
+        assert work.get_at((0, 0))[:3] == paper.WHITE and on_screen.get_at((0, 0))[:3] == rgb(P.SURFACE)[:3]
+        assert work.get_width() == paper.work_rect(True).w and not room._ink
+        [page], landscape = paper.pages(room, app.g)
+        assert landscape and page.get_size() == paper.PAGE
+        room.close()
+    run(go())
+
+
 def test_a_pack_change_ends_hidden_rooms_and_the_open_one_once_left(pack):
     for name in ("snake", "worm"):
         pack(name, SNAKE)
@@ -177,7 +266,8 @@ def test_esc_picks_a_room_like_any_room(pack):
         assert room.tab not in [t for _, t, _ in parts["tabs"]] and parts["right"].w > 0
         await press(app, "escape")
         picker = app.top
-        assert isinstance(picker, RoomPicker) and (picker.row, picker.col) == (FAMILY, 1) and HERE not in picker.rows
+        assert isinstance(picker, RoomPicker) and (picker.row, picker.col) == (FAMILY, 1)
+        assert picker.tools == ["save", "open", "restart"]
         app._draw()
         await press(app, "escape")
         assert app.top is room

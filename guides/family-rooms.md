@@ -51,8 +51,12 @@ The worry is a room that hangs, breaks the laptop, gets around the parent's sett
 - **A time limit per event.** If a reply doesn't come within a few seconds, Purple ends the room and shows a calm "this room needs fixing" card. So does an `error`, a reply over 256 KB or with more than 1000 shapes, anything that isn't a reply, or a reply nobody asked for.
 - **No flashing.** After drawing a scene, Purple shrinks it to 16 by 8 tiles; a scene that changes the brightness of a quarter of them shows at most three times a second, and in between the newest scene waits. Small changes are never held back. This is on the drawn result, so no combination of shapes gets around it.
 - **Purple draws and plays.** Text goes through `Gfx`, so ALL CAPS and the emoji fallbacks apply; sound goes through Purple's volume and speech through its speech filter. Ticks stop while a menu covers the room, after three minutes without a key, and while the screen sleeps.
-- **Esc always opens the room picker,** as in any room. The room never sees it.
+- **Esc always opens the room picker,** as in any room. The room never sees it. In a family room the picker has Take Picture, Pictures, Print and Start Over. Start Over ends the room's process and starts it from the top (`keep` stays), so a kid stuck in a room never needs a grown-up or a restart.
 - **Packs are checked on install.** `pack_manager.py` refuses paths that leave the pack, links, and code anywhere but `rooms/<name>.py` and `rooms/purple.py`. Those are source text that only ever run as above. A room draws and plays only its own pack's `images/` and `sounds/`, which Purple reads; the room never sees a file.
+
+## Take Picture, Pictures and Print
+
+All three work on the scene Purple last drew, so every room has them with nothing asked of the room or its library. They are Save and Open under other names (`library.Words`), on the same `S` and `O` keys, because a built-in room's save reopens and this one is only a picture. A picture is that scene's shapes (`FamilyRoom.save_state`), in `saves/<pack>.<room>/` beside the built-in rooms' saves, so it goes onto the Key and to a USB drive with them. Purple never holds what a room knows, so Pictures can't put one back into the room: Enter shows it big (`library.PictureView`), and P prints it. A page is the scene redrawn at print size on white, with the palette roles in ink (`PAPER` in `family_room.py`); colors a room wrote as `#rrggbb` print as they are. A room can't save or print by itself: only the kid's keys in the Esc menu do.
 
 ## Performance
 

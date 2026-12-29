@@ -217,10 +217,10 @@ function editor(room: RoomDraft): View {
   // page doesn't jump away from what they just changed.
   const own = () => {
     if (room.sample) {
-      mine(room);
       nameNote.textContent = "It's yours now. Click its name to change it.";
       nameIn.classList.add("just-yours");
     }
+    mine(room);
     changed();
   };
   const edited = (source: string, ms: number, typed = false) => {

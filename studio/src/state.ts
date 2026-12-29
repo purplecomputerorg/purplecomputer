@@ -118,9 +118,9 @@ export const titleOf = (p: { name: string; title?: string }) => p.title || roomT
 export const withSample = <T extends Keepable>(list: T[], item: T): T[] => [...list.filter(isTheirs), { ...item, sample: true }];
 // Changed or added: an example only tried isn't the family's yet, so their lists leave it out.
 export const isTheirs = (x: Keepable) => !x.sample || !!x.kept;
-// Changing one of Studio's examples makes it the family's, so it goes in their Purple Pack. Their own stay as they are.
+// Any change puts it in their Purple Pack, even one they took out before: an edit left out is found too late, on Purple.
 export function mine(x: Keepable) {
-  if (x.sample) Object.assign(x, { sample: false, kept: true });
+  Object.assign(x, { sample: false, kept: true });
 }
 export function keep(x: Keepable, kept: boolean) {
   Object.assign(x, { sample: false, kept });

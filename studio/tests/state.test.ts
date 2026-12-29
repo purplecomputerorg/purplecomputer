@@ -99,12 +99,12 @@ describe("the draft", () => {
     expect(notInPieces().map((p) => p.items)).toEqual([[zorbo]]);
   });
 
-  it("puts an example in the Purple Pack once it's changed, and leaves the family's own as they chose", () => {
+  it("puts anything changed in the Purple Pack: an example tried, or one taken out before", () => {
     const tried: WordEntry = { word: "cat", emoji: "🐈", sample: true };
     const out: WordEntry = { word: "owl", emoji: "🦉", kept: false };
     mine(tried);
     mine(out);
-    expect([tried, out].map((w) => [w.sample, w.kept])).toEqual([[false, true], [undefined, false]]);
+    expect([tried, out].map((w) => [w.sample, w.kept])).toEqual([[false, true], [false, true]]);
   });
 
   it("starts another Purple Pack in the same draft object, telling every page", () => {

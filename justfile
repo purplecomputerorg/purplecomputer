@@ -324,6 +324,10 @@ pystdin:
 check-room *args:
     @cd "{{invocation_directory()}}" && PYTHONPATH={{justfile_directory()}} {{venv}}/bin/python3 -m purplecomputer.roomkit.check "$@"
 
+# The picture of Explore on Studio's New Rooms card, drawn by Purple; --check fails when Explore no longer looks like it
+room-picture *args:
+    @{{venv}}/bin/python3 scripts/room_picture.py {{args}}
+
 # Studio's starter rooms as a pack, built fresh: installed here and turned on, or --out FILE for the .purplepack
 example-rooms *args:
     @PYTHONPATH={{justfile_directory()}} {{venv}}/bin/python3 scripts/example_rooms.py {{args}}

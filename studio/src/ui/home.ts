@@ -2,6 +2,8 @@
 // there. Purple only ever appears inside a screen; the paper around it is Studio.
 import { CELL_ASPECT, KEY_COLORS } from "@sdk/purple/art";
 import { EXAMPLES, examplePicture } from "../photo";
+// A corner of the Explore starter room as Purple draws it: `just room-picture`.
+import exploreRoom from "../assets/explore-room.png";
 import { countOf, features, hasWork, notInPieces, onChange, pieces, type Count } from "../state";
 import { h } from "./dom";
 import { clearEverythingButton, openPackButton } from "./packfile";
@@ -37,15 +39,17 @@ const svg = (viewBox: string, inner: string, cls: string) => {
   return el;
 };
 
-// Glasses a kid painted on the dog with Art's red and blue keys, ringing its eyes.
+// Glasses a kid painted on the dog with Art's red and blue keys, ringing its eyes: drawn for the dog at 40 by 30
+// cells, so at any other size the dog goes without.
 const GLASSES = [
   "",
-  "...........rrr......bbb",
-  "........rrr...r....b...bbb",
-  "..........r...rrrbbb...b",
-  "..........r...r....b...b",
-  "...........rrr......bbb",
+  "..............rrrr.......bbbb",
+  "...........rrr....r.....b....bbb",
+  ".............r....rrrrbbb....b",
+  ".............r....r.....b....b",
+  "..............rrrr.......bbbb",
 ];
+const GLASSES_FIT = [40, 30];
 const INK: Record<string, string> = { r: KEY_COLORS.y, b: KEY_COLORS.b };
 
 // The dog from Pictures, in Purple's own cells, after a kid has painted on it.
@@ -56,7 +60,8 @@ function dogCells(): HTMLCanvasElement {
     Object.assign(canvas, { width: cols, height: rows });
     canvas.style.aspectRatio = String(cols / (rows * CELL_ASPECT));
     const ctx = canvas.getContext("2d")!;
-    cells.forEach((row, y) => row.forEach((color, x) => { ctx.fillStyle = INK[GLASSES[y]?.[x]] ?? color; ctx.fillRect(x, y, 1, 1); }));
+    const glasses = cols === GLASSES_FIT[0] && rows === GLASSES_FIT[1] ? GLASSES : [];
+    cells.forEach((row, y) => row.forEach((color, x) => { ctx.fillStyle = INK[glasses[y]?.[x]] ?? color; ctx.fillRect(x, y, 1, 1); }));
   });
   return canvas;
 }
@@ -66,10 +71,6 @@ const BUZZES = [[4, 46], [62, 90], [106, 156]];
 const loudness = (x: number) => Math.max(0, ...BUZZES.map(([a, b]) => Math.sin((Math.PI * (x - a)) / (b - a)) * (x > a && x < b ? 1 : 0)));
 const WAVE = `<path d="M${Array.from({ length: 321 }, (_, i) => `${i / 2} ${(15 - 13 * loudness(i / 2) * Math.sin(i * 1.3)).toFixed(1)}`).join(" L")}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>`;
 
-// A corner of the Explore starter room's world.
-const WORLD = ["TTTTTTTTTTTT", "T.*..T..~~.T", "T....T.~~~*T", "T.f.....~~.T", "T....@.....T", "T.d...h..*.T", "TTTTTTTTTTTT"];
-const TILES: Record<string, string> = { T: "🌳", "*": "⭐", f: "🦊", "@": "🧒", h: "🏠", d: "🚪" };
-
 const SPEAKER = '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
 
 const SCREENS: Record<string, () => Node[]> = {
@@ -78,8 +79,7 @@ const SCREENS: Record<string, () => Node[]> = {
   words: () => [h("span", { class: "prompt" }, h("i", {}, "Type →"), h("span", { class: "field" }, "biscuit", h("span", { class: "caret" }))), h("span", { class: "big" }, "🐶"), h("i", {}, "Biscuit is our dog!")],
   instruments: () => [svg("0 0 160 30", WAVE, "wave"), h("span", {}, "bzzz bzz bzzzz")],
   colors: () => [h("span", {}, "My Purple Computer"), h("b", {})],
-  rooms: () => [h("div", { class: "map" }, ...WORLD.flatMap((row, y) => [...row].map((c, x) =>
-    h("span", { class: c === "~" ? "water" : (x + y) % 2 ? "grass dark" : "grass" }, TILES[c] ?? ""))))],
+  rooms: () => [h("img", { src: exploreRoom, alt: "" })],
 };
 
 const micIcon = () => { const el = h("span", { class: "mic", "aria-hidden": "true" }); el.innerHTML = MIC; return el; };

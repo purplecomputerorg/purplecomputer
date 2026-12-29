@@ -731,11 +731,9 @@ label.row input[type="checkbox"] { accent-color: var(--purple); width: 16px; hei
 .mini .wave { width: 80%; color: #c39cf0; }
 .mini.colors { background: #10261a; color: #a8e0b5; }
 .mini.colors b { width: 80%; height: 45%; border: 1px solid #4f9a63; border-radius: 0.5em; background: #163322; }
-.mini.rooms { padding: 0.5em; }
-.mini .map { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); width: 100%; border-radius: 3px; overflow: hidden; font-size: 0.8em; line-height: 1; }
-.mini .map span { aspect-ratio: 1; display: grid; place-items: center; background: #63b85f; }
-.mini .map .dark { background: #55a851; }
-.mini .map .water { background: #3f7fd0; }
+.mini.rooms { padding: 0; }
+/* Brighter than on Purple, where the room sits in a dark screen: here it's a small picture on pale paper. */
+.mini.rooms img { width: 100%; height: 100%; object-fit: cover; filter: brightness(1.22) saturate(1.08); }
 .pack-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 18px; margin-bottom: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
 .pack-line div { flex: 1 1 260px; }
 .pack-line p { margin: 0; }

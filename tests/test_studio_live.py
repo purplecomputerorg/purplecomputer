@@ -154,6 +154,17 @@ def test_try_demos_start_in_the_mode_their_keys_are_for(live):
     run(go())
 
 
+def test_a_hush_stops_a_music_loop(live):
+    async def go():
+        live._app = app = make_app()
+        live.setup("music")
+        music = app.rooms["music"]
+        music.loop.play([("A", "music", 0.5)], 2.0)
+        live.hush()
+        assert not live.place()["looping"]
+    run(go())
+
+
 def test_the_familys_rooms_wait_in_the_esc_menu(live, tmp_path, monkeypatch):
     monkeypatch.setattr(live, "TRYING", tmp_path / "trying" / "content" / "rooms")
     say = 'from purple import *\n\ndef on_key(key):\n    say("{}")\n'

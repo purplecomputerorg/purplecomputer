@@ -170,6 +170,11 @@ class LiveScreen {
     void this.enter();
   }
 
+  // A page without Purple: a family room left open would keep playing out of sight.
+  rest(): void {
+    if (this.setup.family) this.show({ room: this.setup.room });
+  }
+
   // A family room waits for its lines in the room voice, and for Purple to have them, so it never says one in another voice first.
   private async enter(): Promise<void> {
     const turn = ++this.entering;

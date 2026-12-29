@@ -182,6 +182,7 @@ def hush():
     from purplecomputer import tts
 
     tts.stop()
+    _app._silence_music()  # a Music loop would start the next note
     if pygame.mixer.get_init():
         pygame.mixer.stop()
 

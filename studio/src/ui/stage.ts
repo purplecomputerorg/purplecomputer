@@ -68,6 +68,7 @@ export function createStage({ stays = true, onMove = () => {}, trayKey, keyHints
     live.element.hidden = !next?.live;
     caption.textContent = next?.caption ?? "";
     if (next?.live) live.show(next.live);
+    else live.rest();
     refresh();
   }
 

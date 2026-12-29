@@ -97,7 +97,7 @@ def what(ch):
 
 finds = sum(1 for ch in spots.values() if what(ch)[1] == "find")
 prize = next((look for look, kind, _ in THINGS.values() if kind == "find" and isinstance(look, str)), "⭐")
-game = state(at=next(s for s, ch in spots.items() if ch == "Y"), found=set(), held_for=0)
+game = state(at=next(s for s, ch in spots.items() if ch == "Y"), found=set(), held_for=0, in_door=False)
 
 
 # Draws the map the hero is on. Redrawing every square is fine: Purple only shows what changed.
@@ -120,7 +120,23 @@ def sound(name):
         drum(name)
 
 
+# The hero stands in a door for a moment, then comes out of the other door. A soft ring, the ground's own color
+# made lighter, is around them both times, until the next step, so it's easy to see where they went.
+def stand(spot):
+    game.at = spot
+    show_map()
+    _, x, y = spot
+    grid.cursor(x, y, color=mix(grid.floor.get(x, y), "#ffffff"))
+
+
+def come_out(spot):
+    game.in_door = False
+    stand(spot)
+
+
 def step(dx, dy):
+    if game.in_door:
+        return
     name, x, y = game.at
     spot = (name, x + dx, y + dy)
     here = spots.get(spot, "")
@@ -137,7 +153,10 @@ def step(dx, dy):
         sound(FIND_SOUND)
     if kind == "door":
         sound(DOOR_SOUND)
-        spot = next((s for s, ch in spots.items() if ch == here and s != spot), spot)
+        game.in_door = True
+        other = next((s for s, ch in spots.items() if ch == here and s != spot), spot)
+        after(0.3, lambda: come_out(other))
+        return stand(spot)
     game.at = spot
     show_map()
     if kind == "home":

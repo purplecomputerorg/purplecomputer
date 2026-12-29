@@ -81,6 +81,7 @@ class _Screen:
         self.floor = {}
         self.joined = False  # floor colors drawn edge to edge
         self.cursor = None
+        self.ring = "accent"  # the cursor's color
         self.timers = {}
         self.sounds = []
         self.asking = None   # [prompt, typed so far] while ask() waits
@@ -283,11 +284,13 @@ class _Grid(_Layer):
         """Empties the grid, its floor, and the cursor."""
         _s.cells.clear()
         _s.floor.clear()
-        _s.cursor = None
+        _s.cursor, _s.ring = None, "accent"
 
-    def cursor(self, *where):
+    def cursor(self, *where, color="accent"):
         """A ring around one square, or around a bigger thing in it, to show what's picked; grid.cursor() takes it away."""
-        _s.cursor = _pos(where) if where and where[0] is not None else None
+        if not _is_color(color):
+            raise ValueError(f"the ring needs a color like '#ffd400' or 'accent', not {color!r}")
+        _s.cursor, _s.ring = (_pos(where) if where and where[0] is not None else None), color
 
     @property
     def here(self):
@@ -439,7 +442,7 @@ def _scene() -> list:
         if _s.cursor:
             x, y = _s.cursor
             w, h = _span(*_s.cells.get(_s.cursor, (None, 1)))
-            shapes.append(["rect", ox + x * CELL, oy + y * CELL, w * CELL, h * CELL, "accent", CELL / 6, 1])
+            shapes.append(["rect", ox + x * CELL, oy + y * CELL, w * CELL, h * CELL, _s.ring, CELL / 6, 1])
     if _s.big:
         shapes.append(_big(sw, sh, _s.big, box and {**box, "box": "field", "pad": 4, "radius": 4}))
     px = sh * 0.05

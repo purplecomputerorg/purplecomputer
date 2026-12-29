@@ -77,7 +77,7 @@ ALL_CAPS names at the very top of the file, each set to plain words, numbers, co
 | `grid.random_empty()` | An `(x, y)` with nothing in it, or `None` when the grid is full. |
 | `grid.floor.set(x, y, thing)` | The floor under the grid: grass under a hero, soil under a plant. A letter on a floor color is drawn dark or light so it reads. It has `get`, `erase`, and `clear` too. |
 | `grid.floor.join()` | Floor colors fill their squares edge to edge from then on, so grass and water run together like a map. It suits a floor that mostly stays put: Purple keeps a picture of each one it has drawn, so a floor repainted all the time is better left as tiles. Without it each color is its own rounded tile, right for cards and pads. |
-| `grid.cursor(x, y)` | A ring around a square, to show what's picked. `grid.cursor()` takes it away. |
+| `grid.cursor(x, y)` | A ring around a square, to show what's picked. `grid.cursor(x, y, color="#cfe8d0")` makes it that color, for a quieter ring. `grid.cursor()` takes it away. |
 | `ARROWS` | The four arrow keys, each with its step on the grid: `if key in ARROWS:` for any arrow, `dx, dy = ARROWS[key]` to move something yourself. |
 | `KEY_COLORS` | Each key's color, the same as its sticker: `KEY_COLORS["q"]` is a light red. The number row is grays, then a row each of reds, yellows, and blues, light to dark. |
 | `KEY_NOTES` | Each key's note, as the Music room plays the letters: a row an octave in C, `KEY_NOTES["q"]` is `"C4"`, `"a"` is `"C3"`, `"z"` is `"C2"`, and the number row is highest, from `"C5"`. `play(KEY_NOTES[key])` plays the key pressed. |

@@ -67,15 +67,22 @@ describe("family rooms in Studio's Python", () => {
     expect(ys.slice(5)).toEqual([ys[5], ys[5], ys[5]]);
   }, 60_000);
 
-  it("walks the explore example from map to map through the doors with the same number", async () => {
+  it("walks the explore example from map to map through the doors with the same number, a moment in the door first", async () => {
     const world = 'WORLD = {"a": ["TTTT", "TY1T", "TTTT"], "b": ["RRRR", "R1*R", "RRRR"]}';
     const source = example("explore").replace(/^WORLD = \{[\s\S]*?^\}$/m, world);
-    const replies = await runRoom(source, [{ ev: "key", key: "right" }, { ev: "key", key: "right" }, { ev: "key", key: "up" }]);
+    const key = (k: string, t: number) => ({ ev: "key", key: k, t });
+    const replies = await runRoom(source, [key("right", 1), key("right", 1.1), { ev: "tick", t: 1.4 }, key("right", 2), key("up", 2.1)]);
+    const colors = (r: Msg) => [...new Set(JSON.stringify(r.scene ?? []).match(/#[0-9a-f]{6}/gi) ?? [])];
+    const plain = [replies[0], replies[4]].flatMap(colors);
+    const lighter = (r: Msg) => colors(r).filter((c) => !plain.includes(c)).length;
     expect(texts(replies[0])).toEqual(expect.arrayContaining(["🌳", "🚪", "⭐ 0 of 1"]));
-    expect(texts(replies[1])).toEqual(expect.arrayContaining(["🪨", "⭐", "⭐ 0 of 1"]));
-    expect(texts(replies[1])).not.toContain("🌳");
-    expect(texts(replies[2])).toContain("⭐ All found! Home is open.");
-    expect(texts(replies[2])).not.toContain("⭐");
+    expect(texts(replies[1])).toContain("🌳");
+    expect([replies[1], replies[3]].map(lighter)).toEqual([1, 1]);
+    expect(replies[2]).not.toHaveProperty("scene");
+    expect(texts(replies[3])).toEqual(expect.arrayContaining(["🪨", "⭐", "⭐ 0 of 1"]));
+    expect(texts(replies[3])).not.toContain("🌳");
+    expect(texts(replies[4])).toContain("⭐ All found! Home is open.");
+    expect(texts(replies[4])).not.toContain("⭐");
     expect(replies.flatMap((r) => (r.sounds ?? []) as unknown[])).toEqual([]);
   }, 60_000);
 

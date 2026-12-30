@@ -324,7 +324,7 @@ pystdin:
 check-room *args:
     @cd "{{invocation_directory()}}" && PYTHONPATH={{justfile_directory()}} {{venv}}/bin/python3 -m purplecomputer.roomkit.check "$@"
 
-# The picture of Explore on Studio's New Rooms card, drawn by Purple; --check fails when Explore no longer looks like it
+# The pictures of starter rooms in Studio, drawn by Purple; --check fails when a starter no longer looks like its picture
 room-picture *args:
     @{{venv}}/bin/python3 scripts/room_picture.py {{args}}
 

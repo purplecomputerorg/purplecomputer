@@ -703,7 +703,7 @@ label.row input[type="checkbox"] { accent-color: var(--purple); width: 16px; hei
 .home-card:nth-child(6n + 4) { --tape-w: 66px; --tape-r: 4deg; --tape-x: 4px; }
 .home-card:nth-child(6n + 5) { --tape-w: 72px; --tape-r: -4.5deg; --tape-x: -6px; }
 .home-card:nth-child(6n) { --tape-w: 58px; --tape-r: 1deg; --tape-x: 12px; }
-.home-card .bezel { position: relative; margin-bottom: 8px; padding: 5px; border-radius: 10px; background: linear-gradient(#34333b, #1f1e24); container-type: inline-size; }
+.bezel { position: relative; margin-bottom: 8px; padding: 5px; border-radius: 10px; background: linear-gradient(#34333b, #1f1e24); container-type: inline-size; }
 .home-card .voice-badge { position: absolute; top: 9px; right: 9px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--fill); color: var(--purple); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
 .home-card b { font-family: var(--display); font-size: clamp(12px, 11.5cqi, 16px); }
 .home-card-words { display: flex; flex-direction: column; gap: 4px; }
@@ -742,9 +742,8 @@ label.row input[type="checkbox"] { accent-color: var(--purple); width: 16px; hei
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 12px; margin: 24px 0; }
 .cards.big { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @container pane (width < 620px) { .cards.big { grid-template-columns: minmax(0, 1fr); } }
-.cards.big .pick { padding: 22px 22px 20px; }
-.cards.big .pick-icon { font-size: 40px; }
-.cards.big img.pick-icon { width: 42px; height: 42px; }
+.cards.big .pick { padding: 14px 14px 18px; }
+.cards.big .bezel { margin-bottom: 12px; }
 .cards.big .pick b { font-size: 19px; }
 .cards.big .pick span:last-child { font-size: 14px; }
 .cards.small { grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 8px; margin-top: 0; }

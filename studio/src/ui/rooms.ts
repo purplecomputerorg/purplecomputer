@@ -20,6 +20,9 @@ import { rulesForm } from "./rulesform";
 import { tryBar, yoursList } from "./trybar";
 import { templateForm } from "./templateform";
 import type { View } from "./view";
+import exploreRoom from "../assets/explore-room.png";
+import memoryRoom from "../assets/memory-room.png";
+import storyRoom from "../assets/story-room.png";
 
 type FormMade = Exclude<Made, { kind: "blocks" }>;
 const sourceOf = (made: FormMade) => (made.kind === "rules" ? rulesSource(made.rules) : templateSource(made));
@@ -88,9 +91,9 @@ function list(): View {
           h("div", { class: "row" }, h("button", { class: "btn", onclick: startPython }, "Start with Python"))),
         wholeRoom()),
       h("h3", {}, "Or start from one of these"),
-      h("div", { class: "cards big" }, ...starters.slice(0, FEATURED).map((s) => choice(s, s.go))),
+      h("div", { class: "cards big" }, ...starters.slice(0, FEATURED.length).map((s, i) => choice(s, s.go, FEATURED[i][1]))),
       h("p", { class: "pick-label" }, "More to try"),
-      h("div", { class: "cards small" }, ...starters.slice(FEATURED).map((s) => choice(s, s.go, false))),
+      h("div", { class: "cards small" }, ...starters.slice(FEATURED.length).map((s) => choice(s, s.go))),
       h("p", { class: "dim" }, "Using an AI helper? Give it ", aiGuideLink(), ", then paste the room it writes anywhere on this page."),
       h("p", { class: "dim" }, "Made a Purple Pack already? ", openPackButton("Open it here"), " to try its rooms and change them."),
       roomFilesBox(),
@@ -114,14 +117,15 @@ const startPython = () => tryRoom("my-room", null);
 const wholeRoom = () => h("figure", {}, h("figcaption", {}, "A whole room: every key puts a dog on the screen"),
   h("button", { type: "button", class: "whole-room", title: "Start with Python", onclick: startPython }, h("pre", {}, ...WHOLE_ROOM)));
 
-// The starters' order on the Rooms page: the liveliest first, and the first FEATURED of them shown big.
-const ORDER = ["memory", "explore", "story", "beats", "garden", "picture-quiz", "picture-keyboard", "snake"];
-const FEATURED = 3;
+// The starters' order on the Rooms page: the liveliest first, shown big with their pictures (`just room-picture`).
+const FEATURED = [["memory", memoryRoom], ["explore", exploreRoom], ["story", storyRoom]];
+const ORDER = [...FEATURED.map(([name]) => name), "beats", "garden", "picture-quiz", "picture-keyboard", "snake"];
 
-// A small card names its starter, and says what it is only on hover.
-const choice = (s: { icon: string; label: string; about: string }, go: () => void, about = true) =>
-  h("button", { class: "pick", onclick: go, ...(!about && { title: s.about }) }, purpleEmoji(s.icon, "pick-icon"),
-    h("b", {}, s.label), about ? h("span", {}, s.about) : null);
+// A small card, with no picture, names its starter, and says what it is only on hover.
+const choice = (s: { icon: string; label: string; about: string }, go: () => void, picture?: string) =>
+  h("button", { class: "pick", onclick: go, ...(!picture && { title: s.about }) },
+    picture ? h("div", { class: "bezel" }, h("div", { class: "mini rooms" }, h("img", { src: picture, alt: "" }))) : purpleEmoji(s.icon, "pick-icon"),
+    h("b", {}, s.label), picture ? h("span", {}, s.about) : null);
 
 function problemBox(): { element: HTMLElement; show(p: RoomProblem | null): void } {
   const element = h("div", { class: "problem", hidden: true });

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The picture on Studio's New Rooms card: a corner of the Explore starter room, drawn by Purple itself.
+"""The pictures of starter rooms on Studio's home and New Rooms pages, drawn by Purple itself.
 
-    just room-picture            # draw it again, after Explore or how rooms draw changed
-    just room-picture --check    # fail if Explore no longer looks like the picture
+    just room-picture            # draw them again, after a starter or how rooms draw changed
+    just room-picture --check    # fail if a starter no longer looks like its picture
 """
 
 import asyncio
@@ -24,46 +24,66 @@ import pygame  # noqa: E402
 from example_rooms import PACK_ID, make_pack  # noqa: E402
 from purplecomputer import content, settings  # noqa: E402
 from purplecomputer.harness import make_app, run  # noqa: E402
-from purplecomputer.roomkit import purple  # noqa: E402
 from purplecomputer.rooms.family_room import SIZE  # noqa: E402
 
-PICTURE = ROOT / "studio" / "src" / "assets" / "explore-room.png"
-STAMP = PICTURE.with_suffix(".sha256")   # the scene the picture was drawn from, so --check needs no pixels
-SCALE = 8                                # pixels a room unit: a square is 70 pixels
-CORNER = (10, 2.5, 12, 7.5)              # squares from the left and top, across and down: the card's 16 by 10
+ASSETS = ROOT / "studio" / "src" / "assets"
+WIDTH = 840                             # pixels across a picture, 16 by 10
+# Each starter's keys to press first, and the part of the room to show: left, top, and width in room units.
+PICTURES = {
+    "explore": ("", (93.75, 32.875, 105)),
+    "memory": ("qesjf", (39, 34.75, 92)),
+    "story": (" ", (24, 0, 192)),
+}
+SEED = "import random\nrandom.seed(1)\n"  # the same shuffle every time
 
 
-async def _scene(tmp: Path):
-    """Explore's first screen as Purple draws it: the scene's stamp, and its picture."""
+async def _settled(room):
+    while room._busy or room._pending is not None or not room.scene:
+        if room.fault:
+            raise SystemExit(f"{room.room.name} stopped: {room.fault}")
+        await asyncio.sleep(0.02)
+
+
+async def _picture(app, name: str):
+    """The starter as Purple draws it: a stamp of its scene, so --check needs no pixels, and its picture."""
+    keys, (x, y, w) = PICTURES[name]
+    app.open_family_room(name)
+    room = app.top
+    await _settled(room)
+    for key in keys:
+        room._send({"ev": "key", "key": "space" if key == " " else key, "char": key})
+        await _settled(room)
+    stamp = hashlib.sha256(json.dumps([room.scene, x, y, w, WIDTH]).encode()).hexdigest()
+    k = WIDTH / w
+    whole = room._render(room.scene, (round(SIZE[0] * k), round(SIZE[1] * k)))
+    room.close()
+    return stamp, whole.subsurface((round(x * k), round(y * k), WIDTH, WIDTH * 10 // 16))
+
+
+async def _pictures(tmp: Path) -> dict:
     settings.SETTINGS_FILE = tmp / "settings.json"
     os.environ["PURPLE_ROOMS_DIR"] = str(tmp / "kept")
-    make_pack(tmp / "packs" / PACK_ID)
+    for path in (make_pack(tmp / "packs" / PACK_ID) / "content" / "rooms").glob("*.py"):
+        path.write_text(SEED + path.read_text())
     packs = content.ContentManager(packs_dir=tmp / "packs")
     packs.load_all()
     content._content = packs
     app = make_app()
-    app.open_family_room("explore")
-    room = app.top
-    while not room.scene:
-        await asyncio.sleep(0.02)
-    stamp = hashlib.sha256(json.dumps([room.scene, CORNER, SCALE]).encode()).hexdigest()
-    picture = room._render(room.scene, (SIZE[0] * SCALE, SIZE[1] * SCALE))
-    room.close()
-    return stamp, picture
+    return {name: await _picture(app, name) for name in PICTURES}
 
 
 def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
-        stamp, picture = run(_scene(Path(tmp)))
-    if "--check" in sys.argv:
-        if STAMP.read_text().strip() != stamp:
-            raise SystemExit("Explore changed, so the picture of it on Studio's New Rooms card is old: run `just room-picture`.")
-        return
-    left = (SIZE[0] - purple.W * purple.CELL) / 2
-    x, y, w, h = (round(v * purple.CELL * SCALE) for v in CORNER)
-    pygame.image.save(picture.subsurface((round(left * SCALE) + x, purple.TOP * SCALE + y, w, h)), str(PICTURE))
-    STAMP.write_text(stamp + "\n")
-    print(f"wrote {PICTURE.relative_to(ROOT)}")
+        pictures = run(_pictures(Path(tmp)))
+    for name, (stamp, picture) in pictures.items():
+        path = ASSETS / f"{name}-room.png"
+        kept = path.with_suffix(".sha256")
+        if "--check" not in sys.argv:
+            pygame.image.save(picture, str(path))
+            kept.write_text(stamp + "\n")
+            print(f"wrote {path.relative_to(ROOT)}")
+        elif not kept.exists() or kept.read_text().strip() != stamp:
+            raise SystemExit(f"The {name} starter changed, so Studio's picture of it is old: run `just room-picture`.")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # Making a room for Purple Computer
 
-A **room** is a small Python program your family adds to Purple Computer: a game, a story, a toy. Your kid finds it next to Purple's own rooms and plays it with the keyboard. Rooms come in a **Purple Pack**, the file Purple Studio downloads.
+A **room** is a small Python program your family adds to Purple Computer: a world to walk around, a story, a memory game. Your kid finds it next to Purple's own rooms and plays it with the keyboard. Rooms come in a **Purple Pack**, the file Purple Studio downloads.
 
 You can make one on Purple Studio's New Rooms page (from a form, or by changing a starter room), or have an AI helper write it. This guide is everything either of you needs, and an AI helper can read it at https://studio.purplecomputer.org/ai.md.
 

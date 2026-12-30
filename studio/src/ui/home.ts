@@ -27,7 +27,7 @@ export const SECTIONS: HomeSection[] = ([
   { id: "keys", clears: "letters", label: "Letters", icon: "z", blurb: "Grandma, every time they press G", voice: true },
   { id: "instruments", clears: "instruments", label: "Instruments", icon: "🎹", blurb: "Like a kazoo or a harp" },
   { id: "colors", label: "Colors", icon: "🎨", blurb: () => ["Purple, but green, or ", rainbow("any color")] },
-  { id: "rooms", clears: "rooms", label: "New Rooms", icon: "🧩", blurb: "Like a world for them to walk around", pitch: "Little games you make for your kid: a world to walk around, a story with choices, a memory game with your photos.", voice: true },
+  { id: "rooms", clears: "rooms", label: "New Rooms", icon: "🧩", blurb: "Like a world for them to walk around", pitch: "Make a whole new room for your kid: a world to walk around, a story with choices, a memory game with your photos.", voice: true },
 ] satisfies HomeSection[]).filter((s) => features.rooms || s.id !== "rooms");
 
 const svg = (viewBox: string, inner: string, cls: string) => {

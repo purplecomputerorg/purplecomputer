@@ -16,7 +16,7 @@
 
 ## Public Repo
 
-This repo is public. Nothing private goes in code, docs, comments, tests or commit messages: no customer names, emails or message text (say "customer report" and the date), no secrets, no business or strategy notes. Those live in `~/purple-marketing`.
+This repo is public. Nothing private goes in code, docs, comments, tests or commit messages: no customer names, emails or message text (say "customer report" and the date), no secrets, no business or strategy notes. Those live in `~/purple-operations`, along with private engineering notes (`ops/engineering-notes.md`).
 
 ## Git Commits
 

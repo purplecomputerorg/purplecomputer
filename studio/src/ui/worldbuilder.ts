@@ -10,9 +10,10 @@ import { roomPicture } from "./roomfiles";
 import { select } from "./rulesform";
 import { COLOR, isFace, isStr, knobNamed, section, soundRow, str, tupleOf, wordsIn, type Dict, type Face, type Str, type Tuple } from "./builderkit";
 
-const KINDS: [string, string][] = [["friend", "A friend who talks"], ["find", "Something to find"], ["wall", "A wall"], ["ground", "Ground to walk on"], ["home", "Home, open once all is found"]];
-// The kinds that make the world a game, and what painting one does.
-const GOALS: Record<string, string> = {
+const KINDS: [string, string][] = [["friend", "A friend who talks"], ["pick up", "Something to pick up"], ["find", "Something to find"], ["wall", "A wall"], ["ground", "Ground to walk on"], ["home", "Home, open once all is found"]];
+// What painting a kind does, for the ones whose name doesn't say it all.
+const HINTS: Record<string, string> = {
+  "pick up": "The hero picks it up by walking over it, just for fun. Purple doesn't count these.",
   find: "Paint some on the map to make a game of finding them. Purple keeps count along the top.",
   home: "Walking in here ends the game. If there are things to find, it opens once they're all found.",
 };
@@ -119,7 +120,7 @@ export function worldBuilder(knobs: Knob[], onEdit: () => void): HTMLElement | n
         door ? h("span", { class: "dim small" }, "A door: two with the same number lead to each other.") : select(KINDS, kind.v, (k) => { kind.v = k; changed(); }),
         list().length > 1 && !door ? drop : h("span")),
       kind.v === "friend" ? wordsIn(says, onEdit, "What they say when the hero bumps into them") : null,
-      GOALS[kind.v] ? h("span", { class: "dim small" }, GOALS[kind.v]) : null,
+      HINTS[kind.v] ? h("span", { class: "dim small" }, HINTS[kind.v]) : null,
       h("div", { class: "thing-links" }, swap, n ? null : h("span", { class: "dim small" }, "Not on the map yet")));
   };
   const note = (text: string, ...more: Node[]) => h("div", { class: "thing-detail" }, h("span", { class: "dim small" }, text), ...more);
@@ -185,7 +186,7 @@ export function worldBuilder(knobs: Knob[], onEdit: () => void): HTMLElement | n
     heroPart(),
     mapPart(),
     section("Sounds", "Quiet unless you pick one.",
-      ...[["When something is found", "FIND_SOUND"], ["Going through a door", "DOOR_SOUND"], ["Bumping into a wall", "BUMP_SOUND"], ["Getting home", "HOME_SOUND"]]
+      ...[["When something is found or picked up", "FIND_SOUND"], ["Going through a door", "DOOR_SOUND"], ["Bumping into a wall", "BUMP_SOUND"], ["Getting home", "HOME_SOUND"]]
         .map(([label, name]) => soundRow(label, knobNamed(knobs, name), onEdit))));
   draw();
   return el;

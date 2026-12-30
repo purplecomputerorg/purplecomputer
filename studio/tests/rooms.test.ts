@@ -97,6 +97,16 @@ describe("family rooms in Studio's Python", () => {
     expect(texts(replies[1])).toContain("⭐ All found!");
   }, 60_000);
 
+  it("picks up a flower in explore as the hero passes, with no sound and no count", async () => {
+    const source = example("explore").replace(/^WORLD = \{[\s\S]*?^\}$/m, 'WORLD = {"a": ["TTTTT", "TYL.T", "TTTTT"]}');
+    const right = { ev: "key", key: "right" };
+    const replies = await runRoom(source, [right, right]);
+    expect(texts(replies[0])).toContain("🌼");
+    expect(texts(replies[2])).not.toContain("🌼");
+    expect(texts(replies[2]).filter((t) => / of |found/.test(t))).toEqual([]);
+    expect(replies.flatMap((r) => (r.sounds ?? []) as unknown[])).toEqual([]);
+  }, 60_000);
+
   it("puts the ground beside it under an emoji in explore: water around a whale in a pond's corner, cave behind rocks", async () => {
     const floor = async (corner: string) => {
       const world = `WORLD = {"a": ["RRRRRR", "RY,,,R", "R,${corner}~,R", "R,~~,R", "R,,,,R", "RRRRRR"]}`;

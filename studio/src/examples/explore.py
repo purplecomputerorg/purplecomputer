@@ -36,21 +36,21 @@ WORLD = {
     ],
 }
 # Everything in the world, by its letter on the maps: how it looks (an emoji, one of your photos, or a color), what it
-# is, and what it says. It is a wall, ground to walk on, something to find, a friend, home, or a door. A friend
-# says its words out loud when the hero bumps into them. Things to find are counted along the top once some are on a
-# map, and home opens when they're all found.
+# is, and what it says. It is a wall, ground to walk on, something to pick up, something to find, a friend, home, or a
+# door. A friend says its words out loud when the hero bumps into them. Things to pick up are just for fun. Things to
+# find are counted along the top once some are on a map, and home opens when they're all found.
 # Labels: letter, looks like, it is, it says
 THINGS = {
     "T": ("🌳", "wall", ""),
     "R": ("🪨", "wall", ""),
     "~": ("#4677b0", "wall", ""),
     ",": ("#5c4b3b", "ground", ""),
-    "L": ("🌼", "ground", ""),
+    "L": ("🌼", "pick up", ""),
     "M": ("🍄", "ground", ""),
     "F": ("🦊", "friend", "Hello! There's a cave through the door."),
     "D": ("🦆", "friend", "Quack! I love this pond."),
     "W": ("🐳", "friend", "Splash! The water is lovely today."),
-    "P": ("🐰", "friend", "Hop, hop! Do you like my flowers?"),
+    "P": ("🐰", "friend", "Hop, hop! Pick any flowers you like."),
     "B": ("🦇", "friend", "Squeak! The door goes back outside."),
     "N": ("🐻", "friend", "Yawn! I was having a nap."),
     "1": ("🚪", "door", ""),
@@ -77,7 +77,7 @@ HERO_COLORS = {"H": ("hair", "#3b2466"), "S": ("skin", "#a678d8"), "K": ("eyes a
 HERO_PICTURE = ""
 # How many squares a second the hero walks while an arrow is held, 2 to 15.
 SPEED = 8
-# The drum when something is found: one of Purple's drums, one of your sounds, or none.
+# The drum when something is found or picked up: one of Purple's drums, one of your sounds, or none.
 FIND_SOUND = ""
 # The drum when the hero goes through a door, or none.
 DOOR_SOUND = ""
@@ -103,11 +103,10 @@ def what(ch):
     return (None, "ground", "") if ch else (None, "wall", "")
 
 
-kinds = [what(ch)[1] for ch in spots.values()]
-finds = kinds.count("find")
-all_found = "All found! Home is open." if "home" in kinds else "All found!"
+finds = {spot for spot, ch in spots.items() if what(ch)[1] == "find"}
+all_found = "All found! Home is open." if any(what(ch)[1] == "home" for ch in spots.values()) else "All found!"
 prize = next((look for look, kind, _ in THINGS.values() if kind == "find" and isinstance(look, str)), "⭐")
-game = state(at=next(s for s, ch in spots.items() if ch == "Y"), found=set(), held_for=0, in_door=False)
+game = state(at=next(s for s, ch in spots.items() if ch == "Y"), taken=set(), held_for=0, in_door=False)
 
 
 # The ground under every square: its own color, or "." for grass. Under an emoji it's whatever is beside it most, so a
@@ -140,14 +139,14 @@ def show_map():
     grid.clear()
     for r, row in enumerate(WORLD[name]):
         for c, ch in enumerate(row):
-            look = None if (name, c, r) in game.found else what(ch)[0]
+            look = None if (name, c, r) in game.taken else what(ch)[0]
             color = isinstance(look, str) and look.startswith("#")
             floor = under.get((name, c, r), ".")
             grid.floor.set(c, r, GROUND[(c + r) % 2] if floor == "." else floor)
             if look and not color:
                 grid.set(c, r, look)
     grid.set(x, y, hero)
-    count = f"{len(game.found)} of {finds}" if len(game.found) < finds else all_found
+    count = f"{len(finds & game.taken)} of {len(finds)}" if finds - game.taken else all_found
     status(f"{prize} {count}" if finds else "")
 
 
@@ -182,10 +181,10 @@ def step(dx, dy):
             say(words)
             status(words)
         return
-    if kind == "wall" or (kind == "home" and len(game.found) < finds):
+    if kind == "wall" or (kind == "home" and finds - game.taken):
         return sound(BUMP_SOUND)
-    if kind == "find" and spot not in game.found:
-        game.found.add(spot)
+    if kind in ("find", "pick up") and spot not in game.taken:
+        game.taken.add(spot)
         sound(FIND_SOUND)
     if kind == "door":
         sound(DOOR_SOUND)

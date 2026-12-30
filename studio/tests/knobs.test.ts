@@ -73,7 +73,7 @@ describe("knobs", () => {
     expect(lines).toContain("Press 1 to go to the forest, or 2 to go to the sea.");
     expect(lines.filter((l) => /^(start|forest|sea)$|🗺️|^go to/.test(l))).toEqual([]);
     expect(loudLines(EXAMPLES.find((e) => e.name === "explore")!.source)).toEqual([
-      "Hello! There's a cave through the door.", "Quack! I love this pond.", "Splash! The water is lovely today.", "Hop, hop! Do you like my flowers?",
+      "Hello! There's a cave through the door.", "Quack! I love this pond.", "Splash! The water is lovely today.", "Hop, hop! Pick any flowers you like.",
       "Squeak! The door goes back outside.", "Yawn! I was having a nap."]);
   });
 

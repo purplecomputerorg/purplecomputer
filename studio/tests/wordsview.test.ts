@@ -7,7 +7,7 @@ vi.mock("../src/speakable", () => ({ speakable: async (text: string) => text }))
 vi.mock("../src/audio", async (real) => ({ ...(await real<object>()), play: vi.fn(), previewUrl: vi.fn() }));
 
 const { roomLine } = await import("../src/roomvoice");
-const { play } = await import("../src/audio");
+const { play, previewUrl } = await import("../src/audio");
 const { draft, phraseFor, replaceDraft } = await import("../src/state");
 const { wordsView } = await import("../src/ui/words");
 
@@ -29,6 +29,13 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
   replaceDraft();
   document.body.replaceChildren(wordsView().editor);
+});
+
+it("plays every example from a recording, without the room voice", () => {
+  vi.mocked(roomLine).mockClear();
+  document.querySelectorAll<HTMLElement>(".word-examples button").forEach((b) => b.click());
+  expect(vi.mocked(previewUrl).mock.calls.map(([url]) => url.match(/(\w+)\.mp3/)?.[1])).toEqual(["trex", "daddy", "biscuit"]);
+  expect(roomLine).not.toHaveBeenCalled();
 });
 
 describe("the word editor", () => {

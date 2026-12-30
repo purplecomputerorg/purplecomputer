@@ -1,6 +1,5 @@
 import { CORE_EMOJI } from "@sdk/purple/core";
-import { play, previewUrl } from "../audio";
-import { roomLine } from "../roomvoice";
+import { previewUrl } from "../audio";
 import { carryPhrase } from "../phrases";
 import { changed, draft, dropPhotos, phraseFor, putPhrase, whileShown, type WordEntry } from "../state";
 import { typedWord, typingKeys, wordProblem } from "../keys";
@@ -10,7 +9,9 @@ import { pictureOr } from "./roomfiles";
 import { inPackBar } from "./trybar";
 import { soundPicker, voiceStays } from "./record";
 import box from "../assets/purple-box.jpg";
+import biscuit from "../assets/biscuit.mp3";
 import daddy from "../assets/daddy.mp3";
+import trex from "../assets/trex.mp3";
 import type { View } from "./view";
 
 const foldedNote = (typed: string, word: string) => (typedWord(typed) !== typed.trim().toLowerCase() ? `Saved as “${word}”, the way kids type it on Purple.` : "");
@@ -18,30 +19,23 @@ const foldedNote = (typed: string, word: string) => (typedWord(typed) !== typed.
 const MEANING_MAX = 200;
 
 // Shown, never added: one card for each thing a word can do, before the family has any.
-// hears: what Purple says for it, played in Purple's voice unless voice is a real recording of it.
-const EXAMPLES: { word: string; pic: string | Node; tag: string; types: string; then: string; hears?: string; voice?: string }[] = [
+// voice: what the kid hears, recorded ahead (Purple's lines by scripts/say-clip.mjs: remake one when its words change).
+const EXAMPLES: { word: string; pic: string | Node; tag: string; types: string; then: string; voice?: string }[] = [
   { word: "box", pic: h("img", { src: box, alt: "" }), tag: "📷 Your photo", types: "box", then: `Shows your photo, instead of Purple's ${CORE_EMOJI.box ?? "emoji"}` },
-  { word: "trex", pic: "🦖", tag: "💬 A meaning", types: "what is trex!", then: "A giant dinosaur who stomps, roars, and has teeny tiny arms", hears: "A giant dinosaur who stomps, roars, and has teeny tiny arms" },
-  { word: "daddy", pic: "👨", tag: "🎤 Your voice", types: "daddy!", then: "Plays your recording: “Hey, it's daddy! I love you guys!”", hears: "Hey, it's daddy! I love you guys!", voice: daddy },
-  { word: "biscuit", pic: "🐶", tag: "🔊 Purple's voice", types: "say biscuit", then: "Purple says the words you typed: “Biscuit is our silly dog”", hears: "Biscuit is our silly dog" },
+  { word: "trex", pic: "🦖", tag: "💬 A meaning", types: "what is trex!", then: "A giant dinosaur who stomps, roars, and has teeny tiny arms", voice: trex },
+  { word: "daddy", pic: "👨", tag: "🎤 Your voice", types: "daddy!", then: "Plays your recording: “Hey, it's daddy! I love you guys!”", voice: daddy },
+  { word: "biscuit", pic: "🐶", tag: "🔊 Purple's voice", types: "say biscuit", then: "Purple says the words you typed: “Biscuit is our silly dog”", voice: biscuit },
 ];
 
 function examples(): HTMLElement {
   return h("div", { class: "word-examples" }, ...EXAMPLES.map((x) => h("div", { class: "word-example" },
     h("div", { class: "head" }, h("span", { class: "pic" }, x.pic), h("b", {}, x.word), h("span", { class: "tag" }, x.tag)),
-    h("div", { class: "types" }, "Your kid types ", h("kbd", {}, x.types), x.hears ? hearExample(x.hears, x.voice) : null),
+    h("div", { class: "types" }, "Your kid types ", h("kbd", {}, x.types), x.voice ? hearExample(x.voice) : null),
     h("div", { class: "dim" }, x.then))));
 }
 
-function hearExample(text: string, voice?: string): HTMLElement {
-  const button = h("button", { type: "button", class: "rec-mini", title: "Hear it", "aria-label": "Hear it", onclick: async () => {
-    if (voice) return previewUrl(voice);
-    button.disabled = true;
-    const clip = await roomLine(text);
-    button.disabled = false;
-    if (clip) play(clip);
-  } }, "▶");
-  return button;
+function hearExample(voice: string): HTMLElement {
+  return h("button", { type: "button", class: "rec-mini", title: "Hear it", "aria-label": "Hear it", onclick: () => previewUrl(voice) }, "▶");
 }
 
 // A row per word, each reading as Purple shows it: the word, then its emoji or picture. One at a time is

@@ -11,6 +11,11 @@ import { select } from "./rulesform";
 import { COLOR, isFace, isStr, knobNamed, section, soundRow, str, tupleOf, wordsIn, type Dict, type Face, type Str, type Tuple } from "./builderkit";
 
 const KINDS: [string, string][] = [["friend", "A friend who talks"], ["find", "Something to find"], ["wall", "A wall"], ["ground", "Ground to walk on"], ["home", "Home, open once all is found"]];
+// The kinds that make the world a game, and what painting one does.
+const GOALS: Record<string, string> = {
+  find: "Paint some on the map to make a game of finding them. Purple keeps count along the top.",
+  home: "Walking in here ends the game. If there are things to find, it opens once they're all found.",
+};
 // Letters a new thing can take, plainest first; never a number (a door), . (grass) or Y (the hero's start).
 const FREE = "ABCDEGIJKLMNOPQSUVWXZabcdefghijklmnopqrstuvwxz@%&+=?!";
 const HERO_FREE = "ABCDEFGHIJKLMNOPQRSTUVWXZ";
@@ -114,7 +119,8 @@ export function worldBuilder(knobs: Knob[], onEdit: () => void): HTMLElement | n
         door ? h("span", { class: "dim small" }, "A door: two with the same number lead to each other.") : select(KINDS, kind.v, (k) => { kind.v = k; changed(); }),
         list().length > 1 && !door ? drop : h("span")),
       kind.v === "friend" ? wordsIn(says, onEdit, "What they say when the hero bumps into them") : null,
-      h("div", { class: "thing-links" }, swap, n ? null : h("span", { class: "bad small" }, "Not on the map yet")));
+      GOALS[kind.v] ? h("span", { class: "dim small" }, GOALS[kind.v]) : null,
+      h("div", { class: "thing-links" }, swap, n ? null : h("span", { class: "dim small" }, "Not on the map yet")));
   };
   const note = (text: string, ...more: Node[]) => h("div", { class: "thing-detail" }, h("span", { class: "dim small" }, text), ...more);
   const detail = (letter: string): Node | null => {
@@ -125,6 +131,7 @@ export function worldBuilder(knobs: Knob[], onEdit: () => void): HTMLElement | n
     return /\d/.test(letter) ? note("A door: two with the same number lead to each other.") : null;
   };
   const painterOpts = {
+    grounds: true,
     view,
     detail,
     more: () => [h("button", { type: "button", class: "map-brush map-add", title: "Add something new", onclick: addThing }, "+ Add")],

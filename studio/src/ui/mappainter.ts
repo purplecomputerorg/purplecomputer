@@ -63,6 +63,33 @@ function blankMap(world: Dict): Lit {
 const faceOf = (letter: string, legend: Map<string, Face>) =>
   legend.get(letter) ?? (/\d/.test(letter) ? [...legend].find(([k]) => /\d/.test(k))?.[1] : undefined);
 
+// The ground under every square of every map: its own color, or "." for grass; anything else takes what's beside it
+// most, and in a tie the ground there's less of. The same rule as grounds() in examples/explore.py.
+export function groundsOf(grids: string[][][], legend: Map<string, Face>): string[][][] {
+  const own = (l: string) => {
+    const face = legend.get(l);
+    return l === "." ? l : face?.t === "str" && COLOR.test(face.v) ? face.v : "";
+  };
+  const under = grids.map((g) => g.map((line) => line.map(own)));
+  const amount = new Map<string, number>();
+  for (const g of under.flat(2)) if (g) amount.set(g, (amount.get(g) ?? 0) + 1);
+  const pick = (near: string[]) => {
+    const beats = (a: string, b: string) => near.filter((g) => g === a).length - near.filter((g) => g === b).length || amount.get(b)! - amount.get(a)!;
+    return near.reduce((best, g) => (beats(g, best) > 0 ? g : best));
+  };
+  for (const map of under) {
+    for (let found = true; found;) {
+      const next = map.flatMap((line, r) => line.flatMap((g, c) => {
+        const near = g ? [] : [map[r - 1]?.[c], map[r + 1]?.[c], line[c - 1], line[c + 1]].filter((n): n is string => !!n);
+        return near.length ? [{ r, c, g: pick(near) }] : [];
+      }));
+      next.forEach(({ r, c, g }) => { map[r][c] = g; });
+      found = next.length > 0;
+    }
+  }
+  return under;
+}
+
 // Letters drawn as something of the builder's own, like the hero where it starts.
 export type Special = Map<string, () => Node>;
 
@@ -84,10 +111,11 @@ function look(el: HTMLElement, letter: string, legend: Map<string, Face>, specia
 
 // Options a builder gives: special looks, each brush's name for its tooltip, what shows under the brushes for the one
 // picked, more buttons after them, a button right above the map, and which map and brush are picked (shared between painters of the same world, so
-// the big one opens where the small one was).
+// the big one opens where the small one was). With grounds, an emoji's square takes the ground beside it.
 export interface PainterOptions {
   special?: () => Special; names?: () => Map<string, string>; detail?: (letter: string) => Node | null; more?: () => Node[];
   atMap?: () => Node;
+  grounds?: boolean;
   view?: { map: number; brush: string };
 }
 
@@ -132,6 +160,7 @@ export function mapPainter(knob: Lit, legend: () => Map<string, Face>, onEdit: (
       };
       if (only(view.brush)) grids.forEach((g, mm) => g.forEach((line, rr) => line.forEach((l, cc) => l === view.brush && set(mm, rr, cc, blank))));
       set(m, r, c, view.brush);
+      shade();
       lonely();
       onEdit();
     };
@@ -149,6 +178,12 @@ export function mapPainter(knob: Lit, legend: () => Map<string, Face>, onEdit: (
       cell.addEventListener("pointerenter", () => { if (down) paint(m, r, c); });
       return cell;
     })));
+
+    const shade = () => {
+      if (!opts.grounds) return;
+      groundsOf(grids, names).forEach((g, m) => g.forEach((line, r) => line.forEach((ground, c) => { cells[m][r][c].style.background = ground === "." ? "" : ground; })));
+    };
+    shade();
 
     const board = (m: number) => {
       const b = h("div", { class: "map-grid" }, ...cells[m].flat());

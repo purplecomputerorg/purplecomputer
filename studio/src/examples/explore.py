@@ -1,6 +1,7 @@
 from purple import *
 
-# A world to walk around. Find all the stars and home opens. Some stars are through the door, in the cave.
+# A world to walk around and see who's there. The door goes to a cave.
+# To make it a game, paint some stars on the maps to find, and a home that opens once they're all found.
 
 # The world's maps, one letter a square, 26 across and 12 down: Y is where the hero starts. A number is a door, and
 # it leads to the other door with the same number: put a 1 on two maps and the hero can walk between them.
@@ -8,27 +9,27 @@ WORLD = {
     "Outside": [
         "TTTTTTTTTTTTTTTTTTTTTTTTTT",
         "T.........T..............T",
-        "T..*......T.....~~~......T",
-        "T.........T....~~~~~.*...T",
+        "T..L......T.....~~~......T",
+        "T.L..L....T....~~~~~.D...T",
         "T....F.........~~~~~.....T",
-        "T..........Y....~~~......T",
+        "T..........Y....~W~......T",
         "TTTTT..TTTTT.............T",
         "T..........T.......TTTTTTT",
         "T...1......T.............T",
-        "T..........H.....*.......T",
-        "T..........T.............T",
+        "T................P.......T",
+        "T..........T...L....L....T",
         "TTTTTTTTTTTTTTTTTTTTTTTTTT",
     ],
     "Cave": [
         "RRRRRRRRRRRRRRRRRRRRRRRRRR",
-        "R1,,,,,,RR,,,,,,,,,,,*,,,R",
+        "R1,,,,,,RR,,,,,,,,,,,N,,,R",
         "R,,,,,,,RR,,,,RRRR,,,,,,,R",
         "R,,,,,,,,,,,,,RRRR,,,,,,,R",
         "RRRR,,,,,,,,,,,,,,,,RRRRRR",
         "R,,,,,,,RRRRR,,,,,,,,,,,,R",
         "R,,B,,,,R,,,,,,,,,,,,,,,,R",
         "R,,,,,,,R,,,~~~~,,,,,,,,,R",
-        "R,,*,,,,,,,,~~~~,,,,,,,,,R",
+        "R,,M,,,,,,,,~~~~,,,,,,,,,R",
         "RRRRRR,,,,,,,,,,,,RRRRRRRR",
         "R,,,,,,,,,,,,,,,,,,,,,,,,R",
         "RRRRRRRRRRRRRRRRRRRRRRRRRR",
@@ -36,18 +37,25 @@ WORLD = {
 }
 # Everything in the world, by its letter on the maps: how it looks (an emoji, one of your photos, or a color), what it
 # is, and what it says. It is a wall, ground to walk on, something to find, a friend, home, or a door. A friend
-# says its words out loud when the hero bumps into them. Home opens once everything is found.
+# says its words out loud when the hero bumps into them. Things to find are counted along the top once some are on a
+# map, and home opens when they're all found.
 # Labels: letter, looks like, it is, it says
 THINGS = {
     "T": ("🌳", "wall", ""),
     "R": ("🪨", "wall", ""),
     "~": ("#4677b0", "wall", ""),
     ",": ("#5c4b3b", "ground", ""),
-    "*": ("⭐", "find", ""),
-    "F": ("🦊", "friend", "Hello! Find all the stars and home will open. Some are through the door."),
+    "L": ("🌼", "ground", ""),
+    "M": ("🍄", "ground", ""),
+    "F": ("🦊", "friend", "Hello! There's a cave through the door."),
+    "D": ("🦆", "friend", "Quack! I love this pond."),
+    "W": ("🐳", "friend", "Splash! The water is lovely today."),
+    "P": ("🐰", "friend", "Hop, hop! Do you like my flowers?"),
     "B": ("🦇", "friend", "Squeak! The door goes back outside."),
-    "H": ("🏠", "home", ""),
+    "N": ("🐻", "friend", "Yawn! I was having a nap."),
     "1": ("🚪", "door", ""),
+    "*": ("⭐", "find", ""),
+    "H": ("🏠", "home", ""),
 }
 # The grass's two colors.
 GROUND = ("#4a8a50", "#4f9154")
@@ -95,9 +103,35 @@ def what(ch):
     return (None, "ground", "") if ch else (None, "wall", "")
 
 
-finds = sum(1 for ch in spots.values() if what(ch)[1] == "find")
+kinds = [what(ch)[1] for ch in spots.values()]
+finds = kinds.count("find")
+all_found = "All found! Home is open." if "home" in kinds else "All found!"
 prize = next((look for look, kind, _ in THINGS.values() if kind == "find" and isinstance(look, str)), "⭐")
 game = state(at=next(s for s, ch in spots.items() if ch == "Y"), found=set(), held_for=0, in_door=False)
+
+
+# The ground under every square: its own color, or "." for grass. Under an emoji it's whatever is beside it most, so a
+# whale in a pond has water around it and a rock in a cave has cave. In a tie, the ground there's less of wins.
+def grounds():
+    under = {}
+    for spot, ch in spots.items():
+        look = what(ch)[0]
+        if ch == "." or (isinstance(look, str) and look.startswith("#")):
+            under[spot] = "." if ch == "." else look
+    known = list(under.values())
+    amount = {g: known.count(g) for g in set(known)}
+    new = under
+    while new:
+        new = {}
+        for name, x, y in spots.keys() - under.keys():
+            near = [under[s] for dx, dy in moves.values() if (s := (name, x + dx, y + dy)) in under]
+            if near:
+                new[name, x, y] = max(near, key=lambda g: (near.count(g), -amount[g]))
+        under.update(new)
+    return under
+
+
+under = grounds()
 
 
 # Draws the map the hero is on. Redrawing every square is fine: Purple only shows what changed.
@@ -108,11 +142,13 @@ def show_map():
         for c, ch in enumerate(row):
             look = None if (name, c, r) in game.found else what(ch)[0]
             color = isinstance(look, str) and look.startswith("#")
-            grid.floor.set(c, r, look if color else GROUND[(c + r) % 2])
+            floor = under.get((name, c, r), ".")
+            grid.floor.set(c, r, GROUND[(c + r) % 2] if floor == "." else floor)
             if look and not color:
                 grid.set(c, r, look)
     grid.set(x, y, hero)
-    status(f"{prize} {len(game.found)} of {finds}" if len(game.found) < finds else f"{prize} All found! Home is open.")
+    count = f"{len(game.found)} of {finds}" if len(game.found) < finds else all_found
+    status(f"{prize} {count}" if finds else "")
 
 
 def sound(name):

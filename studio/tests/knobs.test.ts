@@ -73,7 +73,8 @@ describe("knobs", () => {
     expect(lines).toContain("Press 1 to go to the forest, or 2 to go to the sea.");
     expect(lines.filter((l) => /^(start|forest|sea)$|🗺️|^go to/.test(l))).toEqual([]);
     expect(loudLines(EXAMPLES.find((e) => e.name === "explore")!.source)).toEqual([
-      "Hello! Find all the stars and home will open. Some are through the door.", "Squeak! The door goes back outside."]);
+      "Hello! There's a cave through the door.", "Quack! I love this pond.", "Splash! The water is lovely today.", "Hop, hop! Do you like my flowers?",
+      "Squeak! The door goes back outside.", "Yawn! I was having a nap."]);
   });
 
   it("offers only the fun settings of each starter room", () => {
@@ -132,7 +133,7 @@ describe("knobs", () => {
   it("opens the story and world starters in their own builders, and an older story in the plain knobs", () => {
     const knobs = (name: string) => readKnobs(EXAMPLES.find((e) => e.name === name)!.source);
     expect(storyPages(knobs("story"))?.entries).toHaveLength(3);
-    expect(worldParts(knobs("explore"))?.things.entries).toHaveLength(9);
+    expect(worldParts(knobs("explore"))?.things.entries).toHaveLength(15);
     expect(storyPages(knobs("explore"))).toBeNull();
     expect(worldParts(knobs("story"))).toBeNull();
     expect(storyPages(readKnobs('PAGES = {"start": ("🏡", "Hi. Press 1.", {"1": "end"}), "end": ("🌙", "Bye.", {})}\n'))).toBeNull();

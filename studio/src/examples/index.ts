@@ -195,7 +195,7 @@ export interface Example { name: string; icon: string; label: string; about: str
 
 // Starters: each one a kind of room families asked for, short enough to read and change.
 export const EXAMPLES: Example[] = [
-  { name: "explore", icon: "🗺️", label: "A world to walk around", about: "Walk with the arrows and find the stars to get home. Draw the hero, add animals and friends who talk, and paint the maps with emoji or your own photos.", source: explore },
+  { name: "explore", icon: "🗺️", label: "A world to walk around", about: "Walk with the arrows, meet the animals, and go through the door to the cave. Draw the hero, add friends who talk, and paint the maps with emoji or your own photos. Add stars to find if you'd like a game.", source: explore },
   { name: "story", icon: "📖", label: "A story with choices", about: "Write it page by page, each with an emoji or your own photo, read in Purple's voice or yours. Number keys pick what happens next.", source: story },
   { name: "memory", icon: "🃏", label: "Memory", about: "Turn over cards to find the pairs, alone or taking turns. The cards can be your own photos.", source: memory },
   { name: "garden", icon: "🌻", label: "A garden", about: "Plant seeds on the letter keys and water them to grow. It remembers the garden.", source: garden },

@@ -4,6 +4,8 @@ import purpleSource from "../../purplecomputer/roomkit/purple.py?raw";
 import runnerSource from "../../purplecomputer/roomkit/runner.py?raw";
 import guest from "../src/rooms/guest.py?raw";
 import { BLANK_ROOMS, EXAMPLES, TEMPLATES, quizSource, soundboardSource } from "../src/examples";
+import { type Lit, readKnobs } from "../src/knobs";
+import { groundsOf, legendNames } from "../src/ui/mappainter";
 import { blankRules, rulesSource, type Rule } from "../src/rules";
 import { BLOCK_STARTERS, blocksSource, build } from "../src/blocks";
 
@@ -68,7 +70,7 @@ describe("family rooms in Studio's Python", () => {
   }, 60_000);
 
   it("walks the explore example from map to map through the doors with the same number, a moment in the door first", async () => {
-    const world = 'WORLD = {"a": ["TTTT", "TY1T", "TTTT"], "b": ["RRRR", "R1*R", "RRRR"]}';
+    const world = 'WORLD = {"a": ["TTTT", "TY1T", "TTTT"], "b": ["RRRR", "R1*R", "RRHR"]}';
     const source = example("explore").replace(/^WORLD = \{[\s\S]*?^\}$/m, world);
     const key = (k: string, t: number) => ({ ev: "key", key: k, t });
     const replies = await runRoom(source, [key("right", 1), key("right", 1.1), { ev: "tick", t: 1.4 }, key("right", 2), key("up", 2.1)]);
@@ -84,6 +86,37 @@ describe("family rooms in Studio's Python", () => {
     expect(texts(replies[4])).toContain("⭐ All found! Home is open.");
     expect(texts(replies[4])).not.toContain("⭐");
     expect(replies.flatMap((r) => (r.sounds ?? []) as unknown[])).toEqual([]);
+  }, 60_000);
+
+  it("starts explore with nothing to find and no count, and counts stars once some are painted, naming home only if there is one", async () => {
+    const plain = await runRoom(example("explore"), []);
+    expect(texts(plain[0]).filter((t) => /⭐|🏠| of |found/.test(t))).toEqual([]);
+    const source = example("explore").replace(/^WORLD = \{[\s\S]*?^\}$/m, 'WORLD = {"a": ["TTTT", "TY*T", "TTTT"]}');
+    const replies = await runRoom(source, [{ ev: "key", key: "right" }]);
+    expect(texts(replies[0])).toContain("⭐ 0 of 1");
+    expect(texts(replies[1])).toContain("⭐ All found!");
+  }, 60_000);
+
+  it("puts the ground beside it under an emoji in explore: water around a whale in a pond's corner, cave behind rocks", async () => {
+    const floor = async (corner: string) => {
+      const world = `WORLD = {"a": ["RRRRRR", "RY,,,R", "R,${corner}~,R", "R,~~,R", "R,,,,R", "RRRRRR"]}`;
+      const [first] = await runRoom(example("explore").replace(/^WORLD = \{[\s\S]*?^\}$/m, world), []);
+      return JSON.stringify(shapes(first).filter((s) => s[0] !== "text"));
+    };
+    const pond = await floor("~");
+    expect(pond).toContain("#4677b0");
+    expect(pond).not.toMatch(/#4a8a50|#4f9154/);
+    expect(await floor("W")).toBe(pond);
+  }, 60_000);
+
+  it("shows the same ground under emoji on Studio's map as Purple does", async () => {
+    const maps = { a: ["RRRRRRR", "RY,,W~R", "R,~~~~R", "RR,F..R", "RT..D~R", "RRRRTTT"], b: ["TTTT", "T1WT", "TTTT"], c: ["TTTTT", "T.W,T", "T~F~T", "TTTTT"] };
+    const source = example("explore").replace(/^WORLD = \{[\s\S]*?^\}$/m, `WORLD = ${JSON.stringify(maps)}`);
+    const [first] = await runRoom(`${source}\nstatus("".join({".": "g", "#4677b0": "w", "#5c4b3b": "c"}.get(under.get((n, x, y)), "?") for n, rows in WORLD.items() for y, row in enumerate(rows) for x in range(len(row))))\n`, []);
+    const things = readKnobs(source).find((k) => k.name === "THINGS")!.value as Extract<Lit, { t: "dict" }>;
+    const studio = groundsOf(Object.values(maps).map((rows) => rows.map((r) => [...r])), legendNames(things));
+    const letters: Record<string, string> = { ".": "g", "#4677b0": "w", "#5c4b3b": "c" };
+    expect(texts(first).find((t) => /^[gwc?]{9,}$/.test(t))).toBe(studio.flat(2).map((g) => letters[g] ?? "?").join(""));
   }, 60_000);
 
   it("has a friend in explore say their words, bumps walls quietly, and walks a hero that's an emoji", async () => {
